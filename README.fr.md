@@ -68,6 +68,46 @@ annonces de nouveautes et bouton de mise a jour (Reglages > A propos).
 
 ---
 
+## Configuration requise
+
+Taskflow est leger : un processus Python et un fichier SQLite, pas de
+serveur de base de donnees a part. Un petit conteneur LXC suffit pour
+l'essayer.
+
+| | Minimum | Recommande |
+|---|---|---|
+| **CPU** | 1 vCPU | 1 vCPU |
+| **RAM** | 512 Mo | 1 Go |
+| **Disque** | 4 Go | 4 Go + 200 Mo par compte qui joint des fichiers |
+| **Systeme** | Debian 12 ou 13, Python 3.11 ou plus recent | Debian 13 dans un conteneur LXC (Proxmox) |
+
+D'ou viennent ces chiffres :
+
+- **RAM** : le service en marche utilise environ 100 Mo. La marge sert a
+  l'installation et aux mises a jour, qui telechargent et construisent
+  l'environnement Python.
+- **Disque** : l'application et son environnement Python prennent environ
+  70 Mo, et la base reste petite (quelques centaines de Ko pour un compte
+  actif). Ce qui grossit, ce sont les **pieces jointes** : jusqu'a 200 Mo
+  par compte par defaut (`USER_QUOTA_MB` dans `.env`). Compte aussi les
+  copies de la base gardees a chaque mise a jour (les 2 dernieres) et tes
+  propres sauvegardes si elles restent dans le conteneur.
+- **Python** : les bibliotheques demandent 3.10 ou plus ; la suite de tests
+  passe en 3.11 (Debian 12) et en 3.13 (Debian 13). Le script Proxmox
+  installe son propre Python 3.13.
+
+Reseau :
+
+| Sens | Pour quoi |
+|---|---|
+| Entrant, port **8000** | L'interface web (ou 80/443 derriere un reverse proxy, voir [HTTPS](#9-https)) |
+| Sortant, HTTPS | Installation et mises a jour : paquets Debian, paquets Python (PyPI), releases GitHub |
+| Sortant, SMTP (587 ou 465) | Rappels et mails des comptes, si un serveur d'envoi est configure |
+
+N'importe quel navigateur recent convient, sur ordinateur ou telephone.
+
+---
+
 ## Installation sur Proxmox en une commande
 
 Dans le shell de l'hote Proxmox (noeud > Shell) :
@@ -127,11 +167,23 @@ existante. C'est donc aussi la commande de mise a jour.
 
 Depuis le **shell du noeud Proxmox** :
 
+Trouve le nom exact du modele Debian 13, et telecharge-le si besoin :
+
 ```bash
-pct create 121 local:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst \
+pveam update
+pveam available --section system | grep debian-13
+pveam download local debian-13-standard_13.X-Y_amd64.tar.zst   # nom affiche par la commande precedente
+```
+
+`pveam update` rafraichit la liste des modeles, `pveam available` les
+affiche, `pveam download local ...` range celui choisi dans le stockage
+`local`. Cree ensuite le conteneur avec ce meme nom :
+
+```bash
+pct create 121 local:vztmpl/debian-13-standard_13.X-Y_amd64.tar.zst \
   --hostname taskflow \
-  --cores 1 --memory 512 --swap 512 \
-  --rootfs local-lvm:8 \
+  --cores 1 --memory 1024 --swap 512 \
+  --rootfs local-lvm:4 \
   --net0 name=eth0,bridge=vmbr0,ip=dhcp \
   --unprivileged 1 --features nesting=1 \
   --onboot 1
@@ -142,7 +194,8 @@ pct enter 121
 | Option | Ce qu'elle fait |
 |---|---|
 | `121` | ID du conteneur, a adapter s'il est deja pris |
-| `--memory 512` | 512 Mo suffisent, l'app tient dans ~80 Mo |
+| `--memory 1024` | 1 Go : le service utilise environ 100 Mo, le reste sert aux installations et mises a jour (512 Mo fonctionnent) |
+| `--rootfs local-lvm:4` | Disque de 4 Go ; ajoute 200 Mo par compte qui joint des fichiers, voir [Configuration requise](#configuration-requise) |
 | `--unprivileged 1` | Conteneur non privilegie : plus sur, l'app n'a pas besoin de plus |
 | `--onboot 1` | Le conteneur redemarre avec l'hote |
 | `pct enter 121` | Ouvre un shell root dans le conteneur |
@@ -176,6 +229,7 @@ l'app est compromise, l'attaquant n'a que les droits de ce compte.
 cd /opt/taskflow
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
+mkdir -p data/uploads
 chown -R taskflow:taskflow /opt/taskflow
 ```
 
@@ -183,6 +237,7 @@ chown -R taskflow:taskflow /opt/taskflow
 |---|---|
 | `python3 -m venv .venv` | Environnement Python isole, pour ne pas polluer le Python de Debian |
 | `pip install -r requirements.txt` | Installe les bibliotheques **dans cet environnement** |
+| `mkdir -p data/uploads` | Cree le dossier de la base et des pieces jointes : c'est le seul endroit ou le service a le droit d'ecrire |
 | `chown -R` | Donne le dossier au compte de service, sinon il ne peut pas ecrire la base |
 
 ---
@@ -193,6 +248,14 @@ chown -R taskflow:taskflow /opt/taskflow
 cp .env.example .env
 python3 -c "import secrets; print(secrets.token_hex(32))"
 nano .env
+```
+
+Dans `.env`, range la base et les pieces jointes dans `data/`, le seul
+dossier ou le service peut ecrire (l'unite systemd verrouille le reste) :
+
+```
+DATABASE_URL=sqlite:///./data/taskflow.db
+UPLOAD_DIR=./data/uploads
 ```
 
 La deuxieme commande genere une cle aleatoire : colle-la dans `SECRET_KEY`.
@@ -320,7 +383,7 @@ cascade SQL laisserait derriere elle.
 Fais une copie de la base avant si le moindre doute subsiste :
 
 ```bash
-sqlite3 /opt/taskflow/taskflow.db ".backup /root/avant-suppression.db"
+sqlite3 /opt/taskflow/data/taskflow.db ".backup /root/avant-suppression.db"
 ```
 
 ### Mot de passe oublie
@@ -467,8 +530,8 @@ Deux choses a sauvegarder : la base, et le dossier des pieces jointes. La base
 ne contient que les noms des fichiers, pas leur contenu.
 
 ```bash
-sqlite3 /opt/taskflow/taskflow.db ".backup /root/taskflow-$(date +%F).db"
-tar -czf /root/taskflow-uploads-$(date +%F).tar.gz -C /opt/taskflow uploads
+sqlite3 /opt/taskflow/data/taskflow.db ".backup /root/taskflow-$(date +%F).db"
+tar -czf /root/taskflow-uploads-$(date +%F).tar.gz -C /opt/taskflow/data uploads
 ```
 
 `.backup` fait une copie coherente meme pendant que l'app ecrit, contrairement
@@ -476,8 +539,8 @@ a un simple `cp`. En cron quotidien :
 
 ```bash
 cat > /etc/cron.d/taskflow-backup <<'CRON'
-0 3 * * * root sqlite3 /opt/taskflow/taskflow.db ".backup /root/backups/taskflow-$(date +\%F).db"
-5 3 * * * root tar -czf /root/backups/uploads-$(date +\%F).tar.gz -C /opt/taskflow uploads
+0 3 * * * root sqlite3 /opt/taskflow/data/taskflow.db ".backup /root/backups/taskflow-$(date +\%F).db"
+5 3 * * * root tar -czf /root/backups/uploads-$(date +\%F).tar.gz -C /opt/taskflow/data uploads
 CRON
 ```
 
@@ -564,7 +627,7 @@ bash install.sh
 ```
 
 Le script sauvegarde la base dans
-`/opt/taskflow/taskflow.db.avant-AAAAMMJJ-HHMMSS`, remplace `app/`, conserve
+`/opt/taskflow/data/taskflow.db.avant-AAAAMMJJ-HHMMSS`, remplace `app/`, conserve
 le `.env`, et relance le service. Au demarrage, l'application ajoute d'elle-
 meme les colonnes et tables manquantes (`app/db.py`, fonction `_migrate`).
 
@@ -572,9 +635,17 @@ Retour arriere :
 
 ```bash
 systemctl stop taskflow
-cp /opt/taskflow/taskflow.db.avant-AAAAMMJJ-HHMMSS /opt/taskflow/taskflow.db
+cd /opt/taskflow/data
+ls -1t taskflow.db.avant-*                          # la plus recente en premier
+cp taskflow.db.avant-AAAAMMJJ-HHMMSS taskflow.db
+rm -f taskflow.db-wal taskflow.db-shm               # journaux SQLite de la base remplacee
+chown taskflow:taskflow taskflow.db
 systemctl start taskflow
 ```
+
+Les deux fichiers du `rm` sont les journaux de travail de SQLite : laisses
+en place, ils seraient rejoues par-dessus la copie restauree. `chown` rend
+le fichier au compte de service. Le detail est dans `RESTAURATION.md`.
 
 ### Journal des modifications
 
@@ -701,7 +772,9 @@ sauvegarde de la base cote serveur :
 
 ```bash
 systemctl stop taskflow
-cp /root/backups/taskflow-AAAA-MM-JJ.db /opt/taskflow/taskflow.db
+cp /root/backups/taskflow-AAAA-MM-JJ.db /opt/taskflow/data/taskflow.db
+rm -f /opt/taskflow/data/taskflow.db-wal /opt/taskflow/data/taskflow.db-shm
+chown taskflow:taskflow /opt/taskflow/data/taskflow.db
 systemctl start taskflow
 ```
 
@@ -1302,7 +1375,7 @@ n'oblige pas a enregistrer toute la tache.
 
 **Pieces jointes** : JPG, PNG, WEBP, GIF, HEIC, PDF, 10 Mo maximum
 (`MAX_UPLOAD_MB`). Les fichiers sont stockes **sur le disque**, dans
-`/opt/taskflow/uploads`, pas en base. Deux precautions dans le code : le nom
+`/opt/taskflow/data/uploads`, pas en base. Deux precautions dans le code : le nom
 d'origine n'est jamais utilise sur le disque (un fichier appele
 `../../quelquechose` ne peut donc pas faire ecrire ailleurs), et la liste des
 types acceptes est fermee.

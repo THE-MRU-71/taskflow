@@ -74,6 +74,44 @@ and the update button (Settings > About).
 
 ---
 
+## System requirements
+
+Taskflow is light: one Python process and a SQLite file, no separate
+database server. Enough to try it out on a small LXC container.
+
+| | Minimum | Recommended |
+|---|---|---|
+| **CPU** | 1 vCPU | 1 vCPU |
+| **RAM** | 512 MB | 1 GB |
+| **Disk** | 4 GB | 4 GB + 200 MB per account that attaches files |
+| **System** | Debian 12 or 13, Python 3.11 or later | Debian 13 in an LXC container (Proxmox) |
+
+What these numbers are based on:
+
+- **RAM**: the running service uses about 100 MB. The extra room is for the
+  install and updates, which download and build the Python environment.
+- **Disk**: the application and its Python environment take about 70 MB,
+  and the database stays small (a few hundred KB for an active account).
+  What grows is **attachments**: up to 200 MB per account by default
+  (`USER_QUOTA_MB` in `.env`). Count also the copies of the database kept
+  at each update (the last 2) and your own backups if they stay in the
+  container.
+- **Python**: the libraries need 3.10 or later; the test suite is run on
+  3.11 (Debian 12) and 3.13 (Debian 13). The Proxmox script installs its own
+  Python 3.13.
+
+Network:
+
+| Direction | What for |
+|---|---|
+| Inbound, port **8000** | The web interface (or 80/443 behind a reverse proxy, see [HTTPS](#9-https)) |
+| Outbound, HTTPS | Install and updates: Debian packages, Python packages (PyPI), GitHub releases |
+| Outbound, SMTP (587 or 465) | Reminders and account emails, if a mail server is set up |
+
+Any recent browser works, on computer or phone.
+
+---
+
 ## One-command install on Proxmox
 
 In the Proxmox host shell (node > Shell):
@@ -135,11 +173,23 @@ want to understand or adapt them.
 
 From the **Proxmox node shell**:
 
+Find the exact name of the Debian 13 template, and download it if needed:
+
 ```bash
-pct create 121 local:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst \
+pveam update
+pveam available --section system | grep debian-13
+pveam download local debian-13-standard_13.X-Y_amd64.tar.zst   # name shown by the previous command
+```
+
+`pveam update` refreshes the list of templates, `pveam available` shows
+them, `pveam download local ...` stores the chosen one in the `local`
+storage. Then create the container with that same name:
+
+```bash
+pct create 121 local:vztmpl/debian-13-standard_13.X-Y_amd64.tar.zst \
   --hostname taskflow \
-  --cores 1 --memory 512 --swap 512 \
-  --rootfs local-lvm:8 \
+  --cores 1 --memory 1024 --swap 512 \
+  --rootfs local-lvm:4 \
   --net0 name=eth0,bridge=vmbr0,ip=dhcp \
   --unprivileged 1 --features nesting=1 \
   --onboot 1
@@ -150,7 +200,8 @@ pct enter 121
 | Option | What it does |
 |---|---|
 | `121` | Container ID, change it if already taken |
-| `--memory 512` | 512 MB is plenty, the app fits in ~80 MB |
+| `--memory 1024` | 1 GB: the service uses about 100 MB, the rest is room for installs and updates (512 MB works) |
+| `--rootfs local-lvm:4` | 4 GB disk; add 200 MB per account that attaches files, see [System requirements](#system-requirements) |
 | `--unprivileged 1` | Unprivileged container: safer, the app needs nothing more |
 | `--onboot 1` | The container restarts with the host |
 | `pct enter 121` | Opens a root shell in the container |
@@ -184,6 +235,7 @@ compromised, the attacker only gets this account's rights.
 cd /opt/taskflow
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
+mkdir -p data/uploads
 chown -R taskflow:taskflow /opt/taskflow
 ```
 
@@ -191,6 +243,7 @@ chown -R taskflow:taskflow /opt/taskflow
 |---|---|
 | `python3 -m venv .venv` | Isolated Python environment, so Debian's Python stays clean |
 | `pip install -r requirements.txt` | Installs the libraries **into that environment** |
+| `mkdir -p data/uploads` | Creates the folder for the database and attachments: it's the only place the service is allowed to write |
 | `chown -R` | Gives the folder to the service account, otherwise it can't write the database |
 
 ---
@@ -201,6 +254,14 @@ chown -R taskflow:taskflow /opt/taskflow
 cp .env.example .env
 python3 -c "import secrets; print(secrets.token_hex(32))"
 nano .env
+```
+
+In `.env`, put the database and attachments in `data/`, the only folder the
+service may write to (the systemd unit locks the rest):
+
+```
+DATABASE_URL=sqlite:///./data/taskflow.db
+UPLOAD_DIR=./data/uploads
 ```
 
 The second command generates a random key: paste it into `SECRET_KEY`.
@@ -326,7 +387,7 @@ cascade would leave behind.
 Make a copy of the database first if there's the slightest doubt:
 
 ```bash
-sqlite3 /opt/taskflow/taskflow.db ".backup /root/before-deletion.db"
+sqlite3 /opt/taskflow/data/taskflow.db ".backup /root/before-deletion.db"
 ```
 
 ### Forgotten password
@@ -471,8 +532,8 @@ Two things to back up: the database, and the attachments folder. The
 database only holds file names, not their content.
 
 ```bash
-sqlite3 /opt/taskflow/taskflow.db ".backup /root/taskflow-$(date +%F).db"
-tar -czf /root/taskflow-uploads-$(date +%F).tar.gz -C /opt/taskflow uploads
+sqlite3 /opt/taskflow/data/taskflow.db ".backup /root/taskflow-$(date +%F).db"
+tar -czf /root/taskflow-uploads-$(date +%F).tar.gz -C /opt/taskflow/data uploads
 ```
 
 `.backup` makes a consistent copy even while the app is writing, unlike a
@@ -480,8 +541,8 @@ plain `cp`. As a daily cron job:
 
 ```bash
 cat > /etc/cron.d/taskflow-backup <<'CRON'
-0 3 * * * root sqlite3 /opt/taskflow/taskflow.db ".backup /root/backups/taskflow-$(date +\%F).db"
-5 3 * * * root tar -czf /root/backups/uploads-$(date +\%F).tar.gz -C /opt/taskflow uploads
+0 3 * * * root sqlite3 /opt/taskflow/data/taskflow.db ".backup /root/backups/taskflow-$(date +\%F).db"
+5 3 * * * root tar -czf /root/backups/uploads-$(date +\%F).tar.gz -C /opt/taskflow/data uploads
 CRON
 ```
 
@@ -567,7 +628,7 @@ bash install.sh
 ```
 
 The script backs up the database to
-`/opt/taskflow/taskflow.db.avant-YYYYMMDD-HHMMSS`, replaces `app/`, keeps the
+`/opt/taskflow/data/taskflow.db.avant-YYYYMMDD-HHMMSS`, replaces `app/`, keeps the
 `.env`, and restarts the service. At startup, the application adds any
 missing columns and tables by itself (`app/db.py`, function `_migrate`).
 
@@ -575,9 +636,17 @@ Rolling back:
 
 ```bash
 systemctl stop taskflow
-cp /opt/taskflow/taskflow.db.avant-YYYYMMDD-HHMMSS /opt/taskflow/taskflow.db
+cd /opt/taskflow/data
+ls -1t taskflow.db.avant-*                          # most recent first
+cp taskflow.db.avant-YYYYMMDD-HHMMSS taskflow.db
+rm -f taskflow.db-wal taskflow.db-shm               # SQLite journals of the replaced database
+chown taskflow:taskflow taskflow.db
 systemctl start taskflow
 ```
+
+The two `rm` files are SQLite's working journals: left in place, they
+would be replayed on top of the restored copy. `chown` gives the file back
+to the service account.
 
 ### Changelog
 
@@ -699,7 +768,9 @@ server-side database backup:
 
 ```bash
 systemctl stop taskflow
-cp /root/backups/taskflow-YYYY-MM-DD.db /opt/taskflow/taskflow.db
+cp /root/backups/taskflow-YYYY-MM-DD.db /opt/taskflow/data/taskflow.db
+rm -f /opt/taskflow/data/taskflow.db-wal /opt/taskflow/data/taskflow.db-shm
+chown taskflow:taskflow /opt/taskflow/data/taskflow.db
 systemctl start taskflow
 ```
 
@@ -1291,7 +1362,7 @@ arrows move a step up or down one notch. Ticking a box doesn't require saving
 the whole task.
 
 **Attachments**: JPG, PNG, WEBP, GIF, HEIC, PDF, 10 MB max (`MAX_UPLOAD_MB`).
-Files are stored **on disk**, in `/opt/taskflow/uploads`, not in the
+Files are stored **on disk**, in `/opt/taskflow/data/uploads`, not in the
 database. Two precautions in the code: the original name is never used on
 disk (a file called `../../something` can't make it write elsewhere), and the
 list of accepted types is closed.
