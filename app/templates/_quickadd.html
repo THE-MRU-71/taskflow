@@ -1,0 +1,15 @@
+{# Ajout rapide : une ligne, analysee par app/quickadd.py. L'apercu est
+   rempli en direct par ui.js (/api/quickadd) ; sans JavaScript, le
+   formulaire fonctionne tout seul et le resultat s'affiche apres envoi. #}
+<form class="quickadd card" method="post" action="/tasks/quick" data-tour="ajout-rapide">{{ csrf_input(request) }}
+  <input type="hidden" name="next" value="{{ request.url.path }}">
+  <label for="quickadd-text" class="eyebrow">{{ _("Ajout rapide") }}</label>
+  <div class="quickadd-row">
+    <input type="text" id="quickadd-text" name="text" maxlength="300" autocomplete="off"
+           placeholder="{{ _("Rappeler le garage demain a 14h 30min #Perso") }}" data-quickadd required>
+    <button class="btn btn-primary" type="submit">{{ _("Ajouter") }}</button>
+  </div>
+  <p class="hint quickadd-preview" data-quickadd-preview aria-live="polite">
+    {{ _("Date (demain, lundi, le 12, 12/10), heure (a 14h), duree (30min, 1h30), <strong>#categorie</strong>, <strong>!</strong> pour une priorite haute.") }}
+  </p>
+</form>

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Calendrier - Taskflow") }}{% endblock %}
+
+{# Vue jour (3.6.1) : la journee sur une grille horaire, a la maniere d'un
+   agenda. Positions calculees par app/dayview.py (px et % en style en
+   ligne : autorise par la CSP, voir security.py).
+   3.7.1 : une tache se fait glisser vers le haut ou le bas pour changer
+   l'heure de son echeance (static/dayview-move.js). #}
+{% block content %}
+{% set hm = '%02d:%02d' %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">{{ jour.year }}</span>
+    <h1 style="text-transform: capitalize">{{ jour | day }}</h1>
+    <p>
+      {{ _("{0} de travail estime &middot; capacite {1}", (charge | minutes), (capacite | minutes)) }}
+      {%- if occupe %} &middot; {{ _("{0} d'activites", (occupe | minutes)) }}{% endif %}
+      {%- if depasse %} &middot; <span class="late">{{ _("journee surchargee") }}</span>{% endif %}
+    </p>
+  </div>
+  <div class="cal-head">
+    <a class="btn btn-sm" href="/calendar/day/{{ veille.isoformat() }}" aria-label="{{ _("Jour precedent") }}">&larr;</a>
+    {% if jour != today %}<a class="btn btn-sm" href="/calendar/day/{{ today.isoformat() }}">{{ _("Aujourd'hui") }}</a>{% endif %}
+    <a class="btn btn-sm" href="/calendar/day/{{ lendemain.isoformat() }}" aria-label="{{ _("Jour suivant") }}">&rarr;</a>
+    <a class="btn btn-sm" href="/calendar?year={{ jour.year }}&month={{ jour.month }}">{{ _("Mois") }}</a>
+  </div>
+</div>
+
+{% if flash %}
+<div class="notice{% if flash.kind == 'error' %} error{% endif %}">{{ flash.message }}{% if flash.link %} {{ _("<a href=\"{0}\">Modifier</a>", (flash.link)) }}{% endif %}</div>
+{% endif %}
+
+<div class="dv-layout">
+  <section class="card dv-card" aria-label="{{ _("Grille horaire") }}">
+    <div class="dv-grid" style="height: {{ journee.hauteur }}px"
+         data-dv-grid data-dv-debut="{{ journee.heure_debut }}" data-dv-fin="{{ journee.heure_fin }}" data-dv-pxh="{{ journee.px_heure }}">
+      {% for h in journee.heures %}
+      <div class="dv-hour" style="top: {{ loop.index0 * journee.px_heure }}px"><span>{{ '%02d:00' | format(h) }}</span></div>
+      {% endfor %}
+      <div class="dv-cols">
+        {% for b in journee.blocs %}
+        {% set pos = "top: %.1fpx; height: %.1fpx; left: %.3f%%; width: calc(%.3f%% - 4px)" | format(b.haut, b.hauteur, b.gauche, b.largeur) %}
+        {% if b.kind == 'task' %}{% set t = b.obj %}
+        <a class="dv-bloc dv-tache {{ 'done' if t.status == 'done' }} {{ 'court' if b.hauteur < 44 }}" href="/tasks/{{ t.id }}/edit"
+           {% if t.status != 'done' %}data-dv-task="{{ t.id }}" data-dv-duree="{{ t.estimated_minutes or 30 }}" data-dv-echeance="{{ t.deadline.hour * 60 + t.deadline.minute }}"{% endif %}
+           style="{{ pos }}; border-left-color: {{ t.category.color if t.category else '#8A8F98' }}"
+           title="{{ t.title }} &middot; {{ _("a finir avant {0}", (t.deadline.strftime('%H:%M'))) }} &middot; {{ (t.estimated_minutes or 0) | minutes }}">
+          <strong>{% if t.priority == 1 %}<span class="dv-prio" title="{{ _("Priorite haute") }}">!</span> {% endif %}{{ t.title }}</strong>
+          <span class="dv-heure">{{ hm | format(b.debut // 60, b.debut % 60) }} &ndash; {{ hm | format(b.fin // 60, b.fin % 60) }} &middot; {{ t.estimated_minutes | minutes if t.estimated_minutes else _("duree non estimee") }}</span>
+          <span class="dv-sub">{{ _("echeance {0}", (t.deadline.strftime('%H:%M'))) }}{% if t.category %} &middot; {{ t.category.name }}{% endif %}</span>
+        </a>
+        {% else %}{% set s = b.obj %}
+        <a class="dv-bloc dv-activite {{ 'court' if b.hauteur < 44 }}" href="/activities/{{ s.activity.id }}/edit" style="{{ pos }}"
+           title="{{ s.activity.title }} &middot; {{ s.start_at.strftime('%H:%M') }} &ndash; {{ s.end_at.strftime('%H:%M') }}">
+          <strong>{{ s.activity.title }}</strong>
+          <span class="dv-heure">{{ s.start_at.strftime('%H:%M') }} &ndash; {{ s.end_at.strftime('%H:%M') }} &middot; {{ s.minutes | minutes }}</span>
+          {% if s.activity.kind %}<span class="dv-sub">{{ s.activity.kind }}</span>{% endif %}
+        </a>
+        {% endif %}
+        {% endfor %}
+        {% if maintenant is not none %}
+        <div class="dv-now" style="top: {{ '%.1f' | format(maintenant) }}px" aria-hidden="true"></div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <aside class="dv-side">
+    <div class="card">
+      <div class="card-head"><h2>{{ _("Charge du jour") }}</h2><span class="dur">{{ charge | minutes }} / {{ capacite | minutes }}</span></div>
+      <div class="plan-bar"><div class="plan-fill {{ 'over' if depasse }}" style="width: {{ (ratio * 100) | round }}%"></div></div>
+      <p class="hint spaced">{{ _("Une tache est posee sur les heures qui precedent son echeance, selon sa duree estimee : c'est le moment ou il faudrait s'y mettre au plus tard, pas un rendez-vous. Les activites sont a leur vraie heure.") }}</p>
+      {% if taches %}<p class="hint">{{ _("Fais glisser une tache vers le haut ou le bas pour changer son heure. Au telephone : appui long, puis glisse.") }}</p>{% endif %}
+      <a class="btn btn-primary btn-sm" href="/tasks/new?day={{ jour.isoformat() }}">{{ _("+ Ajouter une tache ce jour") }}</a>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{{ _("Au programme") }}</h2><span class="dur">{{ taches | length + creneaux | length }}</span></div>
+      {% if taches or creneaux %}
+      <ul class="dv-liste">
+        {% for item in programme %}{% set o = item.obj %}
+        {% if item.kind == 'activity' %}
+        <li class="dv-liste-act">
+          <span class="dv-liste-h">{{ o.start_at.strftime('%H:%M') }}</span>
+          <a href="/activities/{{ o.activity.id }}/edit">{{ o.activity.title }}</a>
+          <span class="dur">{{ o.minutes | minutes }}</span>
+        </li>
+        {% else %}
+        <li class="{{ 'done' if o.status == 'done' }}">
+          <span class="dv-liste-h" title="{{ _("Echeance") }}">{{ o.deadline.strftime('%H:%M') }}</span>
+          <a href="/tasks/{{ o.id }}/edit">{% if o.priority == 1 %}<span class="dv-prio">!</span> {% endif %}{{ o.title }}</a>
+          <span class="dur">{% if o.estimated_minutes %}{{ o.estimated_minutes | minutes }}{% else %}&ndash;{% endif %}</span>
+        </li>
+        {% endif %}
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="hint">{{ _("Rien de prevu ce jour.") }}</p>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+
+{# Formulaire cache rempli par static/dayview-move.js au lacher d'une tache. #}
+<form method="post" action="/calendar" hidden data-dv-move-form>{{ csrf_input(request) }}
+  <input type="hidden" name="to_date" value="{{ jour.isoformat() }}">
+  <input type="hidden" name="to_time" value="">
+  <input type="hidden" name="redirect_to" value="/calendar/day/{{ jour.isoformat() }}">
+</form>
+<script src="{{ asset('dayview-move.js') }}" defer></script>
+{% endblock %}

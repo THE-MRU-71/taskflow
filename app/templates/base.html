@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+{# Le theme et la couleur sont poses sur <html> : les variables CSS doivent
+   exister avant que la page ne soit peinte, sinon on voit le theme clair
+   clignoter une fraction de seconde avant le sombre. #}
+{# 3.1 : habillage a l'essai, pour l'administrateur seul (app/designs.py).
+   Vide pour tous les autres comptes : ni attribut, ni feuille de style.
+   Un habillage impose son theme et sa couleur d'accent, d'ou les deux
+   conditions ci-dessous. #}
+{% set design = design_pour(request, user) %}
+<html lang="{{ langue() }}" data-theme="{{ design_theme(design) if design else (user.theme if user else 'auto') }}"
+      {% if design %}data-design="{{ design }}"{% endif %}
+      {% if user and user.accent and not design %}style="--accent: {{ user.accent }}"{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ _("Taskflow") }}{% endblock %}</title>
+  {# Polices servies par l'application (voir le haut de style.css) : aucune
+     requete vers Google, donc aucune IP de visiteur transmise. La police de
+     titre est prechargee : c'est elle qu'on voit en premier. #}
+  <link rel="preload" href="{{ asset('fonts/bricolage-grotesque-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ asset('style.css') }}">
+  {% if design or page == 'designer' %}<link rel="stylesheet" href="{{ asset('designs.css') }}">{% endif %}
+
+  {# Icone du site. Le SVG est servi en premier a qui sait le lire (il reste
+     net a toutes les tailles) ; les PNG couvrent le reste, et le .ico les
+     favoris Windows. L'apple-touch-icon sert quand on ajoute Taskflow a
+     l'ecran d'accueil du telephone. #}
+  <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+  <link rel="icon" href="{{ asset('favicon-32.png') }}" sizes="32x32" type="image/png">
+  <link rel="icon" href="{{ asset('favicon-16.png') }}" sizes="16x16" type="image/png">
+  <link rel="alternate icon" href="{{ asset('favicon.ico') }}" sizes="any">
+  <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+  <link rel="manifest" href="{{ asset('site.webmanifest') }}">
+  {# Apercu de partage. Sans ces balises, un lien colle dans une messagerie
+     n'affiche que le titre de la page : le favicon n'est jamais utilise pour
+     l'apercu, il faut une image declaree explicitement. L'adresse doit etre
+     absolue -- le robot qui lit la page n'a aucun moyen de resoudre un
+     chemin relatif depuis son propre serveur. #}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Taskflow">
+  <meta property="og:title" content="{{ self.title() }}">
+  <meta property="og:description" content="{{ _('Gestionnaire de taches : estimation de duree qui apprend de ton historique, rappels par mail avant echeance, planning de charge.') }}">
+  <meta property="og:image" content="{{ share_image }}">
+  <meta property="og:url" content="{{ share_url }}">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="{{ user.accent if user and user.accent else '#2F6F62' }}">
+  <meta name="apple-mobile-web-app-title" content="Taskflow">
+</head>
+<body{% if user %} data-shortcuts{% endif %}>
+{% if user %}
+<header class="topbar">
+  {{ _("<a class=\"brand\" href=\"/\">Taskflow</a>") }}
+  {# data-court : libelle raccourci utilise par la barre d'onglets du bas au
+     telephone. Six onglets sur 380 px laissent 63 px chacun, ou « Tableau de
+     bord » ne tient pas. La feuille de style substitue le texte, ce qui evite
+     de dupliquer la navigation dans le gabarit. #}
+  <nav>
+    {{ _("<a href=\"/\" data-court=\"Accueil\" class=\"{0}\">Tableau de bord</a> <a href=\"/tasks\" data-tour=\"nav-taches\" data-court=\"Taches\" class=\"{1}\">Taches</a> <a href=\"/calendar\" data-court=\"Agenda\" class=\"{2}\">Calendrier</a> <a href=\"/activities\" data-tour=\"nav-activites\" data-court=\"Activites\" class=\"{3}\">Activites</a> <a href=\"/replan\" data-tour=\"nav-planning\" data-court=\"Plan\" class=\"{4}\">Planning</a> <a href=\"/projets\" data-court=\"Projets\" class=\"{6}\">Projets</a> <a href=\"/settings\" data-tour=\"nav-reglages\" data-court=\"Regl.\" class=\"{5}\">Reglages</a>", ('on' if page == 'dashboard'), ('on' if page == 'tasks'), ('on' if page == 'calendar'), ('on' if page == 'activities'), ('on' if page == 'replan'), ('on' if page == 'settings'), ('on' if page == 'projets')) }}
+    {# Onglet du banc d'essai visuel : administrateur seul. Cache sous
+       1181 px de large (style.css), ou huit onglets ne tiennent pas ; la
+       page reste accessible par Reglages > A propos. #}
+    {% if is_admin(user) %}<a href="/admin/designer" data-court="Design" class="nav-designer {{ 'on' if page == 'designer' }}">{{ _("Designer") }}</a>{% endif %}
+  </nav>
+
+  {# Le champ vit dans la barre : chercher est une action de tous les
+     instants, pas une page ou l'on se rend. #}
+  <form class="topsearch" data-tour="recherche" method="get" action="/search" role="search">
+    <input type="text" name="q" value="{{ q if page == 'search' else '' }}"
+           placeholder="{{ _("Chercher") }}" aria-label="{{ _("Chercher une tache") }}">
+  </form>
+  <div class="topbar-end">
+    {% include "_lang.html" %}
+    {# Le chronometre vit HORS du <main> remplace par le rafraichissement
+       automatique : il continue de tourner quelle que soit la page, et se
+       met a jour tout seul via /api/timer. #}
+    <div id="timer-bar" class="timer-bar hidden">
+      <a id="timer-link" class="timer-label" href="/"></a>
+      <span id="timer-clock" class="timer-clock">0:00</span>
+      <form method="post" action="/timer/stop">{{ csrf_input(request) }}
+        <button class="btn btn-sm btn-danger" type="submit">{{ _("Arreter") }}</button>
+      </form>
+    </div>
+    <span id="live-stamp" class="live-stamp"></span>
+    {{ _("<a class=\"btn btn-primary\" data-tour=\"nouvelle-tache\" href=\"/tasks/new\">Nouvelle tache</a>") }}
+    <form method="post" action="/logout">{{ csrf_input(request) }}<button class="btn btn-ghost">{{ _("Quitter") }}</button></form>
+  </div>
+</header>
+{% endif %}
+
+{# data-live n'est pose que par les vues de consultation (live=True dans
+   main.py). Jamais sur un formulaire : le remplacement du contenu
+   effacerait la saisie en cours et neutraliserait les scripts embarques. #}
+<main class="{% block main_class %}wrap{% endblock %}"
+      {# 3.2 : nom de la page, pour que les habillages (designs.css) puissent
+         donner une organisation propre a chaque page. Sans effet sinon. #}
+      {% if page %}data-page="{{ page }}"{% endif %}
+      {% if live and live_refresh %}data-live="{{ live_refresh }}"{% endif %}>
+  {# Pages sans compte (connexion, inscription, mot de passe oublie...) :
+     l'interrupteur de langue en haut, avant toute saisie. #}
+  {% if not user %}<div class="auth-lang">{% include "_lang.html" %}</div>{% endif %}
+  {# Nouveautes publiees depuis /admin/annonces. Dans le <main> : le
+     rafraichissement automatique le reprend tel quel tant qu'il n'est pas
+     referme, et il disparait partout des qu'il l'est (suivi sur le compte). #}
+  {% set annonce = annonce_pour(user) if user else None %}
+  {% if annonce %}
+  <section class="announce-banner" aria-label="{{ _("Nouveautes") }}">
+    <div>
+      <span class="eyebrow">{{ _("Un mot de Taskflow") if annonce.message else _("Salut, il y a du nouveau") }}</span>
+      <h2>{{ annonce.title }}</h2>
+      {% if annonce.message %}
+      {% for p in annonce["items"] %}<p class="announce-par">{{ p }}</p>{% endfor %}
+      {% else %}
+      <ul class="announce-list">
+        {% for p in annonce["items"] %}<li>{{ p }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+      {% if annonce.feedback_link %}
+      <p>{{ _("<a class=\"btn btn-sm\" href=\"/settings#apropos\">Donner mon avis</a>") }}</p>
+      {% endif %}
+    </div>
+    <form method="post" action="/annonces/vue">{{ csrf_input(request) }}
+      <input type="hidden" name="upto" value="{{ annonce.last_id }}">
+      <input type="hidden" name="next" value="{{ request.url.path }}">
+      <button class="btn btn-primary btn-sm" type="submit">{{ _("Compris") }}</button>
+    </form>
+  </section>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+
+{% if user %}
+{# Aide des raccourcis clavier, ouverte par « ? » (voir ui.js). Un <dialog>
+   natif : il gere seul le focus, la touche Echap et le fond grise. #}
+<dialog id="shortcuts-help" class="shortcuts" aria-labelledby="shortcuts-title">
+  <h2 id="shortcuts-title">{{ _("Raccourcis clavier") }}</h2>
+  <table class="kv">
+    <tr><td>{{ _("<kbd>n</kbd>") }}</td><td>{{ _("Nouvelle tache") }}</td></tr>
+    <tr><td><kbd>/</kbd></td><td>{{ _("Chercher") }}</td></tr>
+    <tr><td>{{ _("<kbd>t</kbd>") }}</td><td>{{ _("Tableau de bord") }}</td></tr>
+    <tr><td>{{ _("<kbd>l</kbd>") }}</td><td>{{ _("Liste des taches") }}</td></tr>
+    <tr><td>{{ _("<kbd>c</kbd>") }}</td><td>{{ _("Calendrier") }}</td></tr>
+    <tr><td><kbd>?</kbd></td><td>{{ _("Cette aide") }}</td></tr>
+  </table>
+  <p class="hint">{{ _("Inactifs pendant une saisie dans un champ.") }}</p>
+  <form method="dialog"><button class="btn btn-sm" type="submit">{{ _("Fermer") }}</button></form>
+</dialog>
+{% endif %}
+{# 3.4 : assistant IA, a l'essai pour l'administrateur seul. Hors du <main> :
+   le rafraichissement automatique ne doit pas effacer la conversation. Les
+   reponses sont inserees en texte (assistant.js), jamais en HTML. #}
+{% if user and is_admin(user) and assistant_actif() %}
+<button type="button" id="assistant-ouvrir" class="assistant-fab" aria-controls="assistant"
+        aria-expanded="false" title="{{ _("Assistant") }}">?</button>
+<section id="assistant" class="assistant hidden" aria-label="{{ _("Assistant") }}"
+         data-csrf="{{ csrf_token(request) }}"
+         data-attente="{{ _("Je reflechis...") }}"
+         data-erreur="{{ _("Pas de reponse du serveur.") }}">
+  <header class="assistant-tete">
+    <strong>{{ _("Assistant") }}</strong> <span class="assistant-essai">{{ _("essai") }}</span>
+    <button type="button" id="assistant-fermer" class="btn btn-sm btn-ghost">{{ _("Fermer") }}</button>
+  </header>
+  <div id="assistant-fil" class="assistant-fil" aria-live="polite">
+    <p class="assistant-msg assistant-ia">{{ _("Pose-moi une question sur l'utilisation de Taskflow, par exemple : comment creer une tache qui revient chaque semaine ?") }}</p>
+  </div>
+  <form id="assistant-form" class="assistant-form">
+    <textarea id="assistant-question" rows="2" maxlength="1000" required
+              placeholder="{{ _("Ta question") }}"></textarea>
+    <div class="assistant-actions">
+      <button type="button" id="assistant-vider" class="btn btn-sm btn-ghost">{{ _("Effacer") }}</button>
+      <button type="submit" class="btn btn-sm btn-primary">{{ _("Envoyer") }}</button>
+    </div>
+  </form>
+  <p class="hint">{{ _("IA locale : elle n'a pas acces a tes taches, et les questions ne sont pas enregistrees. Elle peut se tromper.") }}</p>
+</section>
+<script src="{{ asset('assistant.js') }}"></script>
+{% endif %}
+{# ui.js pour tout le monde : il porte les confirmations et autres
+   comportements declares en data-* (voir le fichier). #}
+{# Textes des scripts dans la langue de la page (voir i18n.TEXTES_JS). Avant
+   les scripts : la visite guidee construit ses etapes des son chargement. #}
+<script nonce="{{ csp_nonce(request) }}">window.TF_T = {{ textes_js() | tojson }};</script>
+<script src="{{ asset('ui.js') }}"></script>
+{# 3.6 : glisser-deposer des taches, seulement la ou il sert. #}
+{% if user and page in ('calendar', 'replan') %}<script src="{{ asset('move.js') }}"></script>{% endif %}
+{% if user %}
+<script src="{{ asset('live.js') }}"></script>
+  <script src="{{ asset('tour.js') }}"></script>{% endif %}
+</body>
+</html>

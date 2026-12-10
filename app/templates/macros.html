@@ -1,0 +1,201 @@
+{% macro task_row(task, back="/") %}
+<li class="{{ 'done' if task.status == 'done' }}">
+  {% if task.status != 'done' %}
+  <form class="inline" method="post" action="/tasks/{{ task.id }}/complete">{{ csrf_input(request) }}
+    <input type="hidden" name="redirect_to" value="{{ back }}">
+    {# meme liste de paliers que dans le formulaire : les durees restent
+       comparables entre elles, c'est ce qui rend l'apprentissage fiable #}
+    <select name="actual_minutes" title="{{ _("Temps reellement passe") }}">
+      <option value="">{{ _("temps ?") }}</option>
+      {% for value, text in duration_options() %}
+      <option value="{{ value }}"
+        {{ 'selected' if task.estimated_minutes and (task.estimated_minutes | snap) == value }}>{{ text }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-sm" type="submit" title="{{ _("Marquer comme terminee") }}">{{ _("Terminer") }}</button>
+  </form>
+  {% if task.deadline %}
+  {# Report rapide. Une seule journee par defaut : c'est le geste courant, et
+     un menu de choix sur chaque ligne encombrerait la liste. Les autres
+     delais vivent sur la fiche de la tache. #}
+  <form class="inline" method="post" action="/tasks/{{ task.id }}/snooze">{{ csrf_input(request) }}
+    <input type="hidden" name="redirect_to" value="{{ back }}">
+    <input type="hidden" name="days" value="1">
+    <button class="btn btn-sm btn-ghost" type="submit"
+            title="{{ _("Repousser l'echeance d'un jour") }}">{{ _("+1 j") }}</button>
+  </form>
+  {% endif %}
+  {% else %}
+  <form class="inline" method="post" action="/tasks/{{ task.id }}/reopen">{{ csrf_input(request) }}
+    <button class="btn btn-sm btn-ghost" type="submit">{{ _("Rouvrir") }}</button>
+  </form>
+  {% endif %}
+
+  <span class="title">
+    <a href="/tasks/{{ task.id }}/edit">{{ task.title }}</a>
+    <span class="meta">
+      {% if task.category %}
+        <span><span class="swatch" style="background: {{ task.category.color }}"></span>
+        {{ task.category.name }}</span>
+      {% endif %}
+      {% if task.variant_label %}
+        <span class="tag">{{ task.variant_label }}</span>
+      {% endif %}
+      {% if task.project_id and task.project %}
+        <a class="tag tag-projet" href="/projets/{{ task.project_id }}" title="{{ _("Tache du projet partage « {0} »", task.project.name) }}">{{ task.project.name }}</a>
+      {% endif %}
+      {% if task.has_custom_reminder %}
+        <span class="tag" title="{{ _("Cette tache a ses propres reglages de rappel") }}">{{ _("rappel perso") }}</span>
+      {% endif %}
+      {% if task.is_recurring %}
+        <span class="tag" title="{{ _("Se recree automatiquement une fois terminee") }}">{{ _("recurrente") }}</span>
+      {% endif %}
+      {% if task.subtasks %}
+        <span class="tag">{{ _("{0}/{1} etapes", (task.subtasks_done), (task.subtasks | length)) }}</span>
+      {% endif %}
+      {% if task.attachments %}
+        <span class="tag" title="{{ _("{0} piece(s) jointe(s)", (task.attachments | length)) }}">{{ _("{0} fichier(s)", (task.attachments | length)) }}</span>
+      {% endif %}
+      {% if task.deadline %}
+        <span class="{{ 'late' if task.is_overdue }}">{{ task.deadline | dt }} &middot; {{ task.deadline | rel }}</span>
+      {% else %}
+        <span>{{ _("sans echeance") }}</span>
+      {% endif %}
+      {% if task.status == 'done' and task.actual_minutes %}
+        <span class="dur">{{ _("reel {0}", (task.actual_minutes | minutes)) }}</span>
+      {% endif %}
+    </span>
+  </span>
+
+  <span class="dur">{{ task.estimated_minutes | minutes }}</span>
+</li>
+{% endmacro %}
+
+
+{% macro pager(nav, base) %}
+{# base contient deja les filtres en cours, sans le parametre page :
+   changer de page ne doit jamais faire perdre le filtre affiche. #}
+{% if nav.pages > 1 %}
+<nav class="pager">
+  {% if nav.page > 1 %}
+  {{ _("<a class=\"btn btn-sm\" href=\"{0}page={1}\">&larr; Precedent</a>", (base), (nav.page - 1)) }}
+  {% else %}
+  <span class="btn btn-sm" aria-disabled="true" style="opacity:.35">{{ _("&larr; Precedent") }}</span>
+  {% endif %}
+
+  <span class="pager-pos">{{ _("{0}&ndash;{1} sur {2}", (nav.first), (nav.last), (nav.total)) }}</span>
+
+  {% if nav.page < nav.pages %}
+  {{ _("<a class=\"btn btn-sm\" href=\"{0}page={1}\">Suivant &rarr;</a>", (base), (nav.page + 1)) }}
+  {% else %}
+  <span class="btn btn-sm" aria-disabled="true" style="opacity:.35">{{ _("Suivant &rarr;") }}</span>
+  {% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
+
+
+{% macro time_block(entries, start_url, entry_url, running, tracked, label="Temps passe") %}
+{# Bloc de suivi du temps, partage par la fiche de tache et la fiche commande.
+   Deux facons d'alimenter la duree reelle : le chronometre quand on est
+   devant l'ecran, la saisie manuelle quand on ne l'etait pas. #}
+<div class="card-head">
+  <h2>{{ _(label) }}</h2>
+  <span class="dur">{{ tracked | minutes if tracked else '--' }}</span>
+</div>
+
+<div class="actions" style="margin-bottom:14px">
+  {% if running %}
+  <form method="post" action="/timer/stop">{{ csrf_input(request) }}
+    <button class="btn btn-danger" type="submit">{{ _("Arreter le chronometre") }}</button>
+  </form>
+  {% else %}
+  <form method="post" action="{{ start_url }}">{{ csrf_input(request) }}
+    <button class="btn btn-primary" type="submit">{{ _("Demarrer le chronometre") }}</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if entries %}
+<ul class="entrylist">
+  {% for e in entries %}
+  <li>
+    <span class="when {{ 'running' if e.running }}">
+      {{ e.started_at | dt }} &rarr;
+      {% if e.running %}{{ _("en cours") }}{% else %}{{ e.ended_at.strftime('%H:%M') }}{% endif %}
+    </span>
+    <span class="dur">{{ e.minutes | minutes }}</span>
+    <span class="entry-note">{{ e.note }}</span>
+    <form method="post" action="/time-entries/{{ e.id }}/delete"
+          data-confirm="{{ _("Supprimer ce creneau ?") }}">{{ csrf_input(request) }}
+      <button class="btn btn-sm btn-ghost" type="submit">{{ _("Supprimer") }}</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<form method="post" action="{{ entry_url }}">{{ csrf_input(request) }}
+  <p class="eyebrow">{{ _("Ajouter un creneau a la main") }}</p>
+  <div class="manual-entry">
+    <div class="field">
+      <label>{{ _("Date") }}</label>
+      <input type="date" name="day" value="{{ today_iso() }}" required>
+    </div>
+    <div class="field">
+      <label>{{ _("Debut") }}</label>
+      <input type="time" name="start" required>
+    </div>
+    <div class="field">
+      <label>{{ _("Fin") }}</label>
+      <input type="time" name="end" required>
+    </div>
+    <div class="field manual-entry-actions">
+      <input type="text" name="note" maxlength="200" placeholder="{{ _("Note (facultatif)") }}">
+    </div>
+    <div class="manual-entry-actions">
+      <button class="btn btn-sm" type="submit">{{ _("Ajouter le creneau") }}</button>
+    </div>
+  </div>
+  <p class="hint">
+    {{ _("Pour les fois ou tu n'avais pas l'application sous la main. Un creneau qui finit avant son heure de debut est compris comme passant minuit.") }}
+  </p>
+</form>
+{% endmacro %}
+
+{# Interrupteur a deux positions. Deux boutons radio plutot qu'une case a
+   cocher : une case decochee n'envoie rien au serveur, ce qui rend le « non »
+   indiscernable d'un champ absent. Ici, une valeur part toujours. Aucun
+   JavaScript, l'apparence tient dans la feuille de style. #}
+{% macro switch(name, actif, oui="Oui", non="Non") %}
+<span class="switch">
+  <input type="radio" id="{{ name }}_on" name="{{ name }}" value="on"
+         {{ 'checked' if actif }}>
+  <label for="{{ name }}_on">{{ _(oui) }}</label>
+  <input type="radio" id="{{ name }}_off" name="{{ name }}" value="off"
+         {{ 'checked' if not actif }}>
+  <label for="{{ name }}_off">{{ _(non) }}</label>
+</span>
+{% endmacro %}
+
+{# Infobulle « ? » (2.7) : explique un mot du metier (capacite, charge...).
+   Pur CSS : s'ouvre au survol et au focus clavier, lue par les lecteurs
+   d'ecran via aria-label. Le texte passe deja traduit. #}
+{% macro aide(texte) %}<span class="aide" tabindex="0" role="note" aria-label="{{ texte }}" data-aide="{{ texte }}">?</span>{% endmacro %}
+
+{# Ecart entre estime et reel, mois par mois (2.7). Barre courte = estimations
+   justes. Un mois sans tache comparable est indique comme tel. #}
+{% macro precision_bars(precision) %}
+{% set maxi = (precision | selectattr("ecart") | map(attribute="ecart") | list | max) if (precision | selectattr("ecart") | list) else 0 %}
+<ul class="bars precision">
+  {% for p in precision %}
+  <li>
+    <div class="top">
+      <span>{{ nom_mois(p.mois) }}</span>
+      <span class="dur">{% if p.ecart is not none %}{{ _("{0} % d'ecart", p.ecart) }} &middot; {{ _("{0} tache(s)", p.taches) }}{% else %}-{% endif %}</span>
+    </div>
+    <div class="track"><div class="fill" style="width: {{ ((p.ecart / maxi * 100) | round) if p.ecart and maxi else 0 }}%"></div></div>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}

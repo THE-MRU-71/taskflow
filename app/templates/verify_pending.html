@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Confirme ton adresse - Taskflow") }}{% endblock %}
+{% block main_class %}auth{% endblock %}
+
+{# Page atteinte par un compte connecte mais pas encore confirme. Elle ne
+   recoit pas `user` : sans lui, base.html n'affiche ni la navigation ni les
+   scripts des pages connectees, qui menent tous a des pages inaccessibles
+   tant que l'adresse n'est pas confirmee. #}
+{% block content %}
+<div class="auth-card">
+  <h1>{{ _("Taskflow") }}</h1>
+  <p class="sub">{{ _("Encore une etape avant de commencer.") }}</p>
+
+  {% if flash %}
+  <div class="notice{% if flash.kind == 'error' %} error{% endif %}">{{ flash.message }}</div>
+  {% endif %}
+
+  <div class="card">
+    <p style="margin-top:0">
+      {{ _("Un lien de confirmation vient de partir vers <strong>{0}</strong>. Ouvre-le pour activer ton compte ; il reste valable {1} heures.", (email), (hours)) }}
+    </p>
+    <p class="hint">
+      {{ _("Rien recu ? Regarde dans les indesirables, puis demande un nouveau lien.") }}
+    </p>
+    <form method="post" action="/verify-email/resend">{{ csrf_input(request) }}
+      <div class="actions spaced">
+        <button class="btn btn-primary" type="submit">{{ _("Renvoyer le lien") }}</button>
+      </div>
+    </form>
+  </div>
+
+  <p class="auth-alt">
+    {{ _("Ce n'est pas la bonne adresse ? Deconnecte-toi et cree un autre compte.") }}
+    {% if days %}{{ _("Celui-ci, sans confirmation, sera supprime automatiquement sous {0} jours.", (days)) }}{% endif %}
+  </p>
+  <form method="post" action="/logout" class="auth-alt">{{ csrf_input(request) }}
+    <button class="btn" type="submit">{{ _("Se deconnecter") }}</button>
+  </form>
+</div>
+{% endblock %}

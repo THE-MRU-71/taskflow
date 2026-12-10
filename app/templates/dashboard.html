@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}{{ _("Tableau de bord - Taskflow") }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ _("Tableau de bord") }}</h1>
+    <p>{{ _("Il te reste {0} de travail estime sur {1} taches ouvertes.", (total_open_minutes | minutes), ((overdue|length) + (today|length) + (week|length) + (someday|length))) }}</p>
+  </div>
+</div>
+
+{% if flash %}
+<div class="notice{% if flash.kind == 'error' %} error{% endif %}">{{ flash.message }}{% if flash.link %} {{ _("<a href=\"{0}\">Modifier</a>", (flash.link)) }}{% endif %}</div>
+{% endif %}
+{% for inv in invitations_projets %}
+{# 3.0 : invitation a un projet partage, tant qu'elle n'a pas de reponse. #}
+<div class="notice">
+  {{ _("Tu es invite(e) dans le projet partage « {0} ». <a href=\"/projets\">Voir l'invitation</a>", inv.project.name) }}
+</div>
+{% endfor %}
+{% include "_quickadd.html" %}
+
+{# 2.8.1 : au telephone, une invitation a installer Taskflow sur l'ecran
+   d'accueil. Cachee par defaut : ui.js ne l'affiche que sur un petit ecran,
+   hors application deja installee, et pas dans les 30 jours qui suivent un
+   « Plus tard » (memorise sur l'appareil). Sans script, rien ne s'affiche. #}
+<div class="notice install-tip" data-install-tip hidden>
+  <div>
+    <strong>{{ _("Mets Taskflow sur ton ecran d'accueil") }}</strong><br>
+    <span data-install-ios hidden>{{ _("Sur iPhone : touche <strong>Partager</strong> (le carre avec une fleche, en bas de Safari), puis <strong>Sur l'ecran d'accueil</strong>.") }}</span>
+    <span data-install-manual data-install-other hidden>{{ _("Ouvre le menu du navigateur (les trois points), puis <strong>Installer l'application</strong> ou <strong>Ajouter a l'ecran d'accueil</strong>.") }}</span>
+    <span class="hint">{{ _("Une icone comme une vraie application, sans barre d'adresse.") }}</span>
+  </div>
+  <div class="actions">
+    <button class="btn btn-primary btn-sm" type="button" data-install-button hidden>{{ _("Installer") }}</button>
+    <button class="btn btn-ghost btn-sm" type="button" data-install-tip-close>{{ _("Plus tard") }}</button>
+  </div>
+</div>
+
+{% if capacite_a_revoir %}
+{# 2.7 : la capacite par defaut (6 h) n'a jamais ete revue -- tant que c'est
+   le cas, les barres de charge et le planning reposent sur une supposition. #}
+<div class="notice">
+  {{ _("Ta capacite est celle par defaut : {0} par jour, {1} jour(s) par semaine. <a href=\"/welcome#capacite\">Indique tes vraies heures</a> pour que la charge et le planning soient justes.", (user.daily_capacity_minutes | minutes), (user.work_mask.count('1'))) }}
+</div>
+{% endif %}
+
+{# 3.2 : enveloppe neutre (aucun style dans style.css). Les habillages s'en
+   servent pour placer les chiffres a cote de la charge. #}
+<div class="dash-top">
+<div class="stats" data-tour="chiffres">
+  <div class="stat {{ 'danger' if overdue }}">
+    <div class="value">{{ overdue | length }}</div>
+    <div class="label">{{ _("en retard") }}</div>
+  </div>
+  <div class="stat">
+    <div class="value">{{ today | length }}</div>
+    <div class="label">{{ _("pour aujourd'hui") }}</div>
+  </div>
+  <div class="stat">
+    <div class="value">{{ week | length }}</div>
+    <div class="label">{{ _("dans les 7 jours") }}</div>
+  </div>
+  <div class="stat">
+    <div class="value">{{ done_week }}</div>
+    <div class="label">{{ _("terminees cette semaine") }}</div>
+  </div>
+</div>
+
+<div class="card" data-tour="charge">
+  <div class="card-head">
+    <div>
+      <span class="eyebrow">{{ _("Charge estimee") }} {{ m.aide(_("La charge, c'est la somme des durees estimees des taches qui tombent ce jour-la. La capacite, c'est le temps de travail dont tu disposes ce jour-la (tes heures par jour, moins tes activites). Barre hachuree : la charge depasse la capacite.")) }}</span>
+      <h2>{{ _("Les 7 prochains jours") }}</h2>
+    </div>
+    <span class="dur">{{ _("capacite {0}/jour", (user.daily_capacity_minutes | minutes)) }}</span>
+  </div>
+  <div class="load">
+    {% for d in load %}
+    {# Une journee vide n'est pas cliquable : il n'y aurait rien a montrer.
+       Une journee a une seule tache pointe droit sur sa fiche, sinon on
+       passe par la liste filtree sur ce jour. #}
+    {% if d.tasks %}
+    <a class="load-day {{ 'over' if d.over }} {{ 'today' if loop.first }}"
+       href="{{ d.url }}"
+       title="{{ _("capacite {0}", d.capacity | minutes) }}{% if d.busy %} {{ _("({0} pris par tes activites)", d.busy | minutes) }}{% endif %}&#10;{% for t in d.tasks %}{{ t.title }} ({{ t.estimated_minutes | minutes }}){{ '&#10;' if not loop.last }}{% endfor %}">
+      <div class="d">{{ days_fr[d.date.weekday()] }} {{ d.date.day }}</div>
+      <div class="load-track">
+        <div class="load-fill" style="height: {{ (d.ratio * 100) | round }}%"></div>
+      </div>
+      <div class="m">{{ d.minutes | minutes }}</div>
+      <div class="who">
+        {% if d.off %}<span class="load-off">{{ d.off.titre }}</span>
+        {% elif d.tasks | length == 1 %}{{ d.tasks[0].title }}
+        {% else %}{{ _("{0} taches", (d.tasks | length)) }}{% endif %}
+      </div>
+      {# Le temps bloque se lit sous la journee : sans lui, une journee qui
+         rougit sans que la charge ait bouge reste incomprehensible. #}
+      {% if d.busy %}<div class="busy">&minus;{{ d.busy | minutes }}</div>{% endif %}
+    </a>
+    {% else %}
+    <div class="load-day {{ 'today' if loop.first }} empty-day"
+         title="{% if d.busy %}{{ _("{0} pris par tes activites", d.busy | minutes) }}{% endif %}">
+      <div class="d">{{ days_fr[d.date.weekday()] }} {{ d.date.day }}</div>
+      <div class="load-track">
+        <div class="load-fill" style="height: 0%"></div>
+      </div>
+      <div class="m">&middot;</div>
+      <div class="who">{% if d.off %}<span class="load-off">{{ d.off.titre }}</span>{% endif %}</div>
+      {% if d.busy %}<div class="busy">&minus;{{ d.busy | minutes }}</div>{% endif %}
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+  <p class="hint">
+    {{ _("Les journees hachurees en rouge depassent ta capacite quotidienne. Clique sur une journee pour ouvrir la tache concernee. Un <strong>&minus;1h30</strong> sous une journee signale du temps pris par tes activites : la capacite de ce jour-la est reduite d'autant.") }}
+  </p>
+</div>
+</div>
+
+<div class="grid-2" style="margin-top: 20px">
+  <div class="dash-lists">
+    {% if overdue %}
+    <div class="card">
+      <div class="card-head"><h2 style="color: var(--alert)">{{ _("En retard") }}</h2><span class="dur">{{ overdue | total | minutes }}</span></div>
+      <ul class="tasklist">{% for t in overdue %}{{ m.task_row(t, "/") }}{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-head"><h2>{{ _("Aujourd'hui") }}</h2><span class="dur">{{ today | total | minutes }}</span></div>
+      {% if today %}
+        <ul class="tasklist">{% for t in today %}{{ m.task_row(t, "/") }}{% endfor %}</ul>
+      {% else %}
+        <p class="empty">{{ _("Rien pour aujourd'hui. <a href=\"/tasks/new\">Ajouter une tache</a>") }}</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{{ _("Cette semaine") }}</h2><span class="dur">{{ week | total | minutes }}</span></div>
+      {% if week %}
+        <ul class="tasklist">{% for t in week %}{{ m.task_row(t, "/") }}{% endfor %}</ul>
+      {% else %}
+        <p class="empty">{{ _("Aucune echeance dans les sept prochains jours.") }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="dash-side">
+    {% if activities_today %}
+    <div class="card">
+      <div class="card-head">
+        <div><span class="eyebrow">{{ _("Hors travail") }}</span><h2>{{ _("Aujourd'hui") }}</h2></div>
+        <span class="dur">{{ activities_today | sum(attribute="minutes") | minutes }}</span>
+      </div>
+      <ul class="tasklist">
+        {% for a in activities_today %}
+        <li>
+          <div class="t-main">
+            <a class="t-title" href="/activities/{{ a.activity.id }}/edit">{{ a.title }}</a>
+            <span class="meta">
+              <span class="tag">{{ _l(a.kind) }}</span>
+              <span>{{ a.time_label }}</span>
+            </span>
+          </div>
+          <span class="dur">{{ a.minutes | minutes }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="hint">
+        {{ _("Ce temps est deja retire de ta capacite du jour. Ce ne sont pas des taches : rien a cocher, rien a chronometrer.") }}
+      </p>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-head">
+        <div><span class="eyebrow">{{ _("Temps restant") }}</span><h2>{{ _("Par categorie") }}</h2></div>
+      </div>
+      {% if categories_summary %}
+      <ul class="bars">
+        {% for name, data in categories_summary %}
+        <li>
+          <div class="top">
+            <span><span class="swatch" style="background: {{ data.color }}"></span> {{ name }}</span>
+            <span class="dur">{{ data.minutes | minutes }} &middot; {{ data.count }}</span>
+          </div>
+          <div class="track">
+            <div class="fill" style="width: {{ (data.minutes / max_cat_minutes * 100) | round }}%; background: {{ data.color }}"></div>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="empty">{{ _("Aucune tache ouverte.") }}</p>
+      {% endif %}
+    </div>
+
+    {% if precision | selectattr("ecart") | list %}
+    <div class="card">
+      <div class="card-head">
+        <div><span class="eyebrow">{{ _("Precision de tes estimations") }} {{ m.aide(_("Ecart moyen entre la duree estimee et le temps reellement passe, sur les taches terminees du mois. Plus la barre est courte, plus tes estimations sont justes : c'est ce que l'apprentissage des durees doit faire baisser.")) }}</span>
+        <h2>{{ _("Mois par mois") }}</h2></div>
+      </div>
+      {{ m.precision_bars(precision) }}
+    </div>
+    {% endif %}
+
+    {% if someday %}
+    <div class="card">
+      <div class="card-head"><h2>{{ _("Sans echeance") }}</h2><span class="dur">{{ someday | length }}</span></div>
+      <ul class="tasklist">{% for t in someday[:8] %}{{ m.task_row(t, "/") }}{% endfor %}</ul>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

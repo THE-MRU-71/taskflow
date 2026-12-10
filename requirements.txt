@@ -1,0 +1,14 @@
+# Versions epinglees : une mise a jour se decide, elle ne se subit pas.
+# Verifier regulierement avec :  .venv/bin/pip-audit -r requirements.txt
+fastapi==0.141.1
+starlette==1.7.0
+uvicorn[standard]==0.53.0
+jinja2==3.1.6
+python-multipart==0.0.32
+sqlalchemy==2.0.54
+# bcrypt 5 refuse les mots de passe de plus de 72 octets au lieu de les
+# tronquer : app/auth.py tronque lui-meme pour garder le comportement de la 4.
+bcrypt==5.0.0
+itsdangerous==2.2.0
+apscheduler==3.11.3
+pydantic-settings==2.15.0

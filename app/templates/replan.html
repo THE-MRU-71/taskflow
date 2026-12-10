@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}{{ _("Planning - Taskflow") }}{% endblock %}
+
+{% block content %}
+{% set move_redirect = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') %}
+{% include "_move_form.html" %}
+<div class="page-head" data-tour="plan-intro">
+  <div>
+    <h1>{{ _("Planning") }}</h1>
+    <p>
+      {{ _("{0} de travail sur {1} de capacite &middot; {2} prochains jours", (totals.minutes | minutes), (totals.capacity | minutes), (horizon)) }}
+      {{ m.aide(_("Capacite : la somme de tes heures de travail sur la periode (tes heures par jour, sur tes jours travailles, moins tes activites). Travail : la somme des durees estimees des taches a faire sur la meme periode.")) }}
+      {%- if totals.over_days %} &middot;
+        <span class="late">{{ _("{0} journee(s) en depassement", (totals.over_days)) }}</span>
+      {%- endif %}
+    </p>
+  </div>
+  <div class="actions">
+    {{ _("<a class=\"btn btn-sm {0}\" href=\"/replan?horizon=7\">7 j</a> <a class=\"btn btn-sm {1}\" href=\"/replan?horizon=21\">21 j</a> <a class=\"btn btn-sm {2}\" href=\"/replan?horizon=60\">60 j</a>", ('on' if horizon == 7), ('on' if horizon == 21), ('on' if horizon == 60)) }}
+  </div>
+</div>
+
+{% if flash %}
+<div class="notice{% if flash.kind == 'error' %} error{% endif %}">{{ flash.message }}{% if flash.link %} {{ _("<a href=\"{0}\">Modifier</a>", (flash.link)) }}{% endif %}</div>
+{% endif %}
+
+{# ---------------------------------------------------------- simulateur #}
+<div class="card">
+  <div class="card-head"><h2>{{ _("Je peux m'engager pour quand ?") }} {{ m.aide(_("Pour un nouveau travail de la duree choisie : le premier jour ou il pourrait etre fini, en le casant dans le temps libre qui reste apres tes taches deja prevues.")) }}</h2></div>
+  <p class="hint">
+    {{ _("On additionne la capacite libre jour apres jour, en tenant compte de ce qui est deja prevu.") }}
+  </p>
+  <form method="get" action="/replan" class="simulate">
+    <input type="hidden" name="horizon" value="{{ horizon }}">
+    <div class="field">
+      <label for="minutes">{{ _("Travail a caser") }} {{ m.aide(_("La duree du nouveau travail que tu voudrais promettre a quelqu'un.")) }}</label>
+      <select id="minutes" name="minutes">
+        {# Une duree hors palier (venue d'une adresse copiee, ou d'un calcul
+           precedent) doit rester selectionnee, sinon le resultat affiche ne
+           correspond plus a ce que montre la liste. #}
+        {% if besoin and besoin not in durations %}
+        <option value="{{ besoin }}" selected>{{ besoin | minutes }}</option>
+        {% endif %}
+        {% for value in durations %}
+        <option value="{{ value }}" {{ 'selected' if besoin == value }}>{{ value | minutes }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="simulate-actions">
+      <button class="btn btn-primary btn-sm" type="submit">{{ _("Calculer") }}</button>
+    </div>
+  </form>
+
+  {% if simulation %}
+    {% if simulation.enough %}
+    <div class="notice ok spaced">
+      {{ _("<strong>Termine le {0}</strong> en commencant des maintenant.", (simulation.date | day)) }}
+    </div>
+    <ul class="entrylist">
+      {% for s in simulation.spread %}
+      <li>
+        <span class="when">{{ s.date | day }}</span>
+        <span class="num">{{ s.minutes | minutes }}</span>
+        <span class="entry-note">
+          {% if s.free_after %}{{ _("il resterait {0} ce jour-la", (s.free_after | minutes)) }}
+          {% else %}{{ _("journee remplie") }}{% endif %}
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="hint spaced">
+      {{ _("Annonce toujours un peu apres cette date : elle suppose que tout se passe comme prevu et que rien de nouveau n'arrive entre-temps.") }}
+    </p>
+    {% else %}
+    <div class="notice error spaced">
+      {{ _("Ce travail ne tient pas dans les {0} prochains jours. Regarde sur un horizon plus long, ou libere de la place en decalant ce qui est deja pose.", (horizon)) }}
+    </div>
+    {% endif %}
+  {% endif %}
+</div>
+
+{# ------------------------------------------------------- propositions #}
+{% if moves %}
+<div class="card">
+  <div class="card-head">
+    <h2>{{ _("Decalages proposes") }}</h2>
+    <span class="dur">{{ moves | length }}</span>
+  </div>
+  <p class="hint">
+    {{ _("Rien ne bouge tant que tu n'as pas valide. Une tache est avancee des qu'il y a de la place avant : avancer tient la promesse faite, repousser la met en jeu.") }}
+  </p>
+
+  <ul class="movelist">
+    {% for mv in moves %}
+    <li>
+      <div class="move-main">
+        <a class="order-ref" href="/tasks/{{ mv.task.id }}/edit">{{ mv.task.title }}</a>
+        <span class="meta">
+          <span>{{ mv.task.estimated_minutes | minutes }}</span>
+          {% if mv.task.variant_label %}<span>{{ mv.task.variant_label }}</span>{% endif %}
+        </span>
+        <span class="move-why">{{ mv.reason }}</span>
+      </div>
+      <div class="move-dates">
+        <span class="move-from">{{ mv.from_date | day }}</span>
+        <span class="move-arrow">{{ "&larr;" | safe if mv.direction == "avance" else "&rarr;" | safe }}</span>
+        <span class="move-to">{{ mv.to_date | day }}</span>
+      </div>
+      <form method="post" action="/replan/apply" class="inline">{{ csrf_input(request) }}
+        <input type="hidden" name="task_id" value="{{ mv.task.id }}">
+        <input type="hidden" name="to_date" value="{{ mv.to_date.isoformat() }}">
+        <button class="btn btn-sm" type="submit">{{ _("Appliquer") }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+
+  {% if moves | length > 1 %}
+  <form method="post" action="/replan/apply-all" class="spaced"
+        data-confirm="{{ _("Appliquer les {0} decalages ?", (moves | length)) }}">{{ csrf_input(request) }}
+    <button class="btn btn-primary btn-sm" type="submit">
+      {{ _("Appliquer les {0} decalages", (moves | length)) }}
+    </button>
+  </form>
+  {% endif %}
+</div>
+{% elif totals.over_days %}
+<div class="notice error">
+  {{ _("{0} journee(s) depassent la capacite, mais aucun creneau libre n'a ete trouve dans l'horizon pour les soulager. Il faut trancher autrement : allonger une journee, travailler un jour de repos, ou repousser une echeance a la main.", (totals.over_days)) }}
+</div>
+{% else %}
+<div class="notice ok">
+  {{ _("Aucune journee en depassement sur {0} jours. Rien a replanifier.", (horizon)) }}
+</div>
+{% endif %}
+
+{# -------------------------------------------------------------- le plan #}
+<div class="card" data-tour="plan-jours">
+  <div class="card-head"><h2>{{ _("Jour par jour") }}</h2></div>
+  <p class="hint">{{ _("Fais glisser une tache sur un autre jour pour changer son echeance (au telephone : appui long, puis glisse).") }}</p>
+  <ul class="planlist">
+    {% for day in days %}
+    {#- 3.6 : chaque jour accepte une tache lachee dessus (jours de repos
+        compris : c'est un choix, le Planning le signale ensuite). #}
+    <li class="{{ 'off' if day.is_off }} {{ 'over' if day.is_over }}"
+        {%- if day.date >= today %} data-drop-date="{{ day.date.isoformat() }}" data-drop-label="{{ day.date | day }}"{% endif %}>
+      <span class="plan-date">{{ day.date | day }}</span>
+      <div class="plan-bar">
+        <div class="plan-fill {{ 'over' if day.is_over }}"
+             style="width: {{ (day.ratio * 100) | round }}%"></div>
+      </div>
+      <span class="plan-num">
+        {% if day.off %}{{ day.off.titre }}{% if day.minutes %} {{ _("&middot; {0} pose(s)", (day.minutes | minutes)) }}{% endif %}
+        {% elif day.is_off %}{{ _("repos") }}{% if day.minutes %} {{ _("&middot; {0} pose(s)", (day.minutes | minutes)) }}{% endif %}
+        {% elif day.minutes %}{{ day.minutes | minutes }} / {{ day.capacity | minutes }}
+        {% else %}{{ _("libre") }}{% endif %}
+        {%- if day.busy %} <span class="plan-busy">&minus;{{ day.busy | minutes }}</span>{% endif %}
+      </span>
+      {% if day.activities %}
+      <span class="plan-activities" title="{{ _("Temps deja retire de la capacite de cette journee") }}">
+        {% for a in day.activities %}{{ a.title }}{{ ", " if not loop.last }}{% endfor %}
+      </span>
+      {% endif %}
+      {% if day.tasks %}
+      <span class="plan-tasks">
+        {#- 3.6 : chaque titre s'attrape pour changer la tache de jour. #}
+        {% for t in day.tasks[:3] %}<span class="plan-task" data-move-task="{{ t.id }}" data-move-from="{{ t.deadline.date().isoformat() }}">{{ t.title }}</span>{{ ", " if not loop.last }}{% endfor %}
+        {%- if day.tasks | length > 3 %} +{{ day.tasks | length - 3 }}{% endif %}
+      </span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="hint spaced">
+    {{ _("Un <strong>&minus;1h30</strong> signale du temps pris par une activite : la capacite affichee pour ce jour-la en tient deja compte, et aucun decalage n'y sera propose au-dela. Les jours de repos viennent de tes reglages. Tout ce qui est en retard est empile sur aujourd'hui : c'est du travail a faire maintenant, pas a la date ou il aurait du etre fini.") }}
+  </p>
+</div>
+{% endblock %}

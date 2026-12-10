@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Mot de passe oublie - Taskflow") }}{% endblock %}
+{% block main_class %}auth{% endblock %}
+
+{# Page publique. Apres envoi, le meme message s'affiche que l'adresse ait
+   un compte ou non (voir forgot_submit) : ce formulaire ne dit a personne
+   qui est inscrit. #}
+{% block content %}
+<div class="auth-card">
+  <h1>{{ _("Taskflow") }}</h1>
+  <p class="sub">{{ _("Mot de passe oublie") }}</p>
+
+  {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+
+  {% if sent %}
+  <div class="card">
+    <p style="margin-top:0">
+      {{ _("Si un compte existe pour <strong>{0}</strong>, un lien pour choisir un nouveau mot de passe vient de partir.", (email)) }}
+    </p>
+    <p class="hint">
+      {{ _("Il est valable 1 heure et ne sert qu'une fois. Rien recu apres quelques minutes ? Regarde dans les indesirables, et verifie l'adresse saisie.") }}
+    </p>
+  </div>
+  {% else %}
+  <div class="card">
+    <form method="post" action="/forgot">{{ csrf_input(request) }}
+      <div class="field">
+        <label for="email">{{ _("Adresse mail du compte") }}</label>
+        <input type="email" id="email" name="email" required autofocus autocomplete="email"
+               value="{{ email or '' }}">
+        <p class="hint">{{ _("Un lien pour choisir un nouveau mot de passe t'y sera envoye.") }}</p>
+      </div>
+      <button class="btn btn-primary" type="submit">{{ _("Envoyer le lien") }}</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <p class="auth-alt">{{ _("<a href=\"/login\">Retour a la connexion</a>") }}</p>
+</div>
+{% endblock %}

@@ -1,0 +1,7 @@
+{# Glisser-deposer (3.6) : formulaire cache que static/move.js remplit et
+   envoie quand on lache une tache sur un autre jour. Un vrai POST, avec son
+   jeton CSRF : le serveur refait tous les controles. #}
+<form method="post" action="/calendar" hidden data-move-form>{{ csrf_input(request) }}
+  <input type="hidden" name="to_date" value="">
+  <input type="hidden" name="redirect_to" value="{{ move_redirect }}">
+</form>

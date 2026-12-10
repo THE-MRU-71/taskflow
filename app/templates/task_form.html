@@ -1,0 +1,862 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}{{ _("Modifier la tache") if task else _("Nouvelle tache") }} - Taskflow{% endblock %}
+{% block main_class %}wrap tf-page{% endblock %}
+
+{# form_id : le formulaire vise quand la liste est posee hors de lui (3.8).
+   desactive : la liste ne part pas avec le formulaire tant qu'un script ne
+   l'a pas reactivee (question « duree reelle » de la barre du bas). #}
+{% macro duration_select(name, current, label, hint, form_id=None, desactive=False) %}
+<div class="field">
+  <label for="{{ name }}">{{ _(label) }}</label>
+  <select id="{{ name }}" name="{{ name }}" data-duration{% if form_id %} form="{{ form_id }}"{% endif %}{% if desactive %} disabled{% endif %}>
+    <option value="">--</option>
+    {% for value, text in duration_options() %}
+    <option value="{{ value }}" {{ 'selected' if current and (current | snap) == value }}>{{ text }}</option>
+    {% endfor %}
+    <option value="custom">{{ _("Autre duree...") }}</option>
+  </select>
+  <input type="number" class="hidden" name="{{ name }}_custom" id="{{ name }}_custom"
+         min="1" step="5" placeholder="{{ _("minutes") }}"{% if form_id %} form="{{ form_id }}"{% endif %}{% if desactive %} disabled{% endif %}>
+  {% if hint %}<p class="hint" id="{{ name }}_hint">{{ _(hint) if hint != "&nbsp;" else hint | safe }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{# 3.8.4 -- duree estimee : une case libre au bout de la rangee de
+   pastilles. On y ecrit « 1h30 », « 45min », « 90 » (minutes) ou « 1,5h » ;
+   un clic sur une pastille la remplit. C'est elle qui part avec le
+   formulaire : la valeur exacte est gardee, sans palier. #}
+
+{% block content %}
+{# 3.8 -- fiche en deux colonnes (maquette C) : a gauche ce qu'on remplit
+   (quand, notes, etapes), a droite ce qui sert pendant le travail
+   (chronometre, categorie, priorite, options). En bas, une barre qui reste
+   visible : « Enregistrer » et « Marquer terminee ».
+
+   Un <form> dans un autre est ignore par le navigateur. Le formulaire de la
+   tache enveloppe donc seulement les deux colonnes du haut ; les boutons qui
+   s'y trouvent mais appartiennent a d'autres actions (chronometre, Repousser,
+   creneaux) visent des formulaires poses tout en bas de la page, grace a
+   l'attribut HTML form="...". #}
+{% if flash %}
+<div class="notice{% if flash.kind == 'error' %} error{% elif flash.kind == 'info' %} info{% endif %}">{{ flash.message }}</div>
+{% endif %}
+
+{% set termine = task and task.status == 'done' %}
+{% set en_cours = (task.time_entries | selectattr('running') | first) if task else none %}
+
+<p class="tf-retour"><a href="/tasks">&larr; {{ _("Taches") }}</a></p>
+<h1 class="tf-surtitre">{{ _("Modifier la tache") if task else _("Nouvelle tache") }}</h1>
+{% if not task %}<p class="hint tf-intro">{{ _("La duree se pre-remplit toute seule des que tu choisis une categorie et un type deja utilises.") }}</p>{% endif %}
+
+{% if task and task.project %}
+{# 3.0 : rappeler ce que les autres membres voient de cette tache. #}
+<div class="notice">
+  {{ _("Tache du projet partage <a href=\"/projets/{0}\">{1}</a>. Les autres membres voient son intitule, son echeance, sa duree prevue et si elle est terminee ; tes notes, ton temps passe et tes fichiers restent prives.", task.project_id, task.project.name) }}
+</div>
+{% endif %}
+
+{% if termine %}
+<div class="tf-termine">
+  <strong>&check; {{ _("Terminee le {0}.", (task.completed_at | dt) if task.completed_at else "--") }}</strong>
+  <div class="tf-termine-duree">
+    {{ duration_select("actual_minutes", task.actual_minutes, "Duree reelle", None, "task-form") }}
+  </div>
+  <button class="btn btn-sm" type="submit" form="tf-reopen">{{ _("Rouvrir") }}</button>
+</div>
+{% endif %}
+
+<form id="task-form" method="post" action="{{ '/tasks/' ~ task.id ~ '/edit' if task else '/tasks/new' }}">{{ csrf_input(request) }}
+  {% if task %}<input type="hidden" name="rester" value="1">{% endif %}
+
+  <div class="tf-tete">
+    <div class="field tf-titre" data-tour="tf-titre">
+      <label for="title">{{ _("Intitule") }}</label>
+      <input type="text" id="title" name="title" required maxlength="200"
+             value="{{ task.title if task else '' }}" autofocus>
+    </div>
+    {% if task and not termine %}
+    <fieldset class="tf-segment tf-etat">
+      <legend class="sr-only">{{ _("Etat") }}</legend>
+      <input type="radio" id="status_todo" name="status" value="todo" {{ 'checked' if task.status == 'todo' }}>
+      <label for="status_todo">{{ _("A faire") }}</label>
+      <input type="radio" id="status_doing" name="status" value="doing" {{ 'checked' if task.status == 'doing' }}>
+      <label for="status_doing">{{ _("En cours") }}</label>
+    </fieldset>
+    {% elif termine %}
+    <input type="hidden" name="status" value="done">
+    {% endif %}
+  </div>
+
+  <div class="tf-cols">
+    <div class="tf-main">
+      <section class="card tf-quand">
+        <h2>{{ _("Quand") }}</h2>
+        <div class="field">
+          <label for="deadline">{{ _("Echeance") }}</label>
+          <input type="datetime-local" id="deadline" name="deadline"
+                 value="{{ task.deadline.strftime('%Y-%m-%dT%H:%M') if task and task.deadline else (prefill_deadline or '') }}">
+          <p class="hint">
+            {{ _("Rappel {0} jour(s) avant, puis {1} a {2}.", (user.reminder_days_before), (frequency_label(user.reminder_every_days)), (user.reminder_time_str)) }}
+          </p>
+        </div>
+
+        <div class="tf-duree" data-tour="tf-duree">
+          <p class="tf-label" id="tf-duree-titre">{{ _("Duree estimee") }}</p>
+          {# Les pastilles remplissent le champ juste a cote (data-tf-pastille) :
+             c'est lui qui part avec le formulaire, et il reste utilisable
+             sans JavaScript, ou pour une duree qui n'a pas de pastille. #}
+          <div class="tf-pastilles" role="group" aria-labelledby="tf-duree-titre">
+            {% set actuelle = task.estimated_minutes if task else none %}
+            {% for v in [30, 60, 120, 240, 480] %}
+            <button type="button" class="tf-pastille" data-tf-pastille="{{ v }}"
+                    aria-pressed="{{ 'true' if actuelle == v else 'false' }}">{{ v | minutes }}</button>
+            {% endfor %}
+            <input type="text" id="estimated_minutes" name="estimated_minutes" data-duree-libre
+                   class="tf-pastille-libre{% if actuelle and actuelle not in [30, 60, 120, 240, 480] %} perso{% endif %}"
+                   value="{{ actuelle | minutes if actuelle else '' }}" autocomplete="off" spellcheck="false"
+                   maxlength="20" placeholder="{{ _("Autre : 1h30") }}"
+                   aria-label="{{ _("Duree estimee, saisie libre (ex. 1h30, 45min, 90)") }}"
+                   aria-describedby="estimated_minutes_hint">
+          </div>
+          <p class="hint tf-duree-hint" id="estimated_minutes_hint">&nbsp;</p>
+          <div class="tf-creneau hidden" data-tf-creneau>
+            <div class="tf-creneau-tete">
+              <span>{{ _("Creneau pour s'y mettre au plus tard") }}</span>
+              <span class="tf-creneau-texte" data-tf-creneau-texte></span>
+            </div>
+            <div class="tf-creneau-barre"><span data-tf-creneau-bloc></span></div>
+            <div class="tf-creneau-heures" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+          </div>
+        </div>
+
+        {% if task and task.deadline and not termine %}
+        <div class="tf-repousser">
+          <span class="tf-label">{{ _("Repousser") }}</span>
+          {% for nb, libelle in [(1, "+1 jour"), (3, "+3 jours"), (7, "+1 semaine"), (30, "+1 mois")] %}
+          <button class="btn btn-sm" type="submit" form="tf-snooze" name="days" value="{{ nb }}">{{ _(libelle) }}</button>
+          {% endfor %}
+          <span class="tf-repousser-libre">
+            <input type="number" form="tf-snooze-libre" name="days" min="1" max="365" value="14" aria-label="{{ _("Nombre de jours") }}">
+            <button class="btn btn-sm" type="submit" form="tf-snooze-libre">{{ _("jours") }}</button>
+          </span>
+          <p class="hint">{{ _("Decale l'echeance sans rien saisir. Le compte a rebours des rappels repart de la nouvelle date. Une echeance deja passee repart d'aujourd'hui, sinon le report laisserait la tache dans le passe.") }}</p>
+        </div>
+        {% endif %}
+      </section>
+
+      {# Les champs propres a la categorie sont injectes ici par le script en
+         bas de page. Le bloc reste vide (et invisible) pour une categorie qui
+         n'en definit aucun. #}
+      <div id="cat-fields" class="card subcard hidden">
+        <p class="eyebrow" id="cat-fields-title">{{ _("Details") }}</p>
+        <div id="cat-fields-body"></div>
+      </div>
+
+      <section class="card">
+        <div class="field tf-notes">
+          <label for="notes" class="tf-h2">{{ _("Notes") }}</label>
+          <textarea id="notes" name="notes" rows="4">{{ task.notes if task else '' }}</textarea>
+        </div>
+      </section>
+    </div>
+
+    <aside class="tf-cote">
+      {% if task %}
+      <section class="tf-chrono" aria-labelledby="tf-chrono-titre">
+        <div class="tf-chrono-tete">
+          <h2 id="tf-chrono-titre">{{ _("Chronometre") }}</h2>
+          <span>{{ _("en cours") if en_cours else _("un seul a la fois") }}</span>
+        </div>
+        {% set base_min = task.tracked_minutes - (en_cours.minutes if en_cours else 0) %}
+        <div class="tf-chrono-temps" data-tf-chrono data-base="{{ base_min * 60 }}"
+             {% if en_cours %}data-debut="{{ en_cours.started_at.isoformat() }}"{% endif %}>{{ '%d:%02d:00' % (base_min // 60, base_min % 60) }}</div>
+        {% if en_cours %}
+        <button class="tf-chrono-btn arret" type="submit" form="tf-timer-stop">{{ _("Arreter le chronometre") }}</button>
+        {% elif not termine %}
+        <button class="tf-chrono-btn" type="submit" form="tf-timer-start">{{ _("Demarrer le chronometre") }}</button>
+        {% endif %}
+        <div class="tf-chrono-total">
+          <span>{{ _("Temps passe au total") }}</span>
+          <span class="tf-mono">{{ task.tracked_minutes | minutes if task.tracked_minutes else '0 min' }}{% if task.estimated_minutes %} / {{ task.estimated_minutes | minutes }}{% endif %}</span>
+        </div>
+        {% if task.estimated_minutes %}
+        <div class="tf-chrono-jauge"><span style="width: {{ [100, (task.tracked_minutes * 100 // task.estimated_minutes)] | min }}%"></span></div>
+        {% endif %}
+        {% if task.time_entries %}
+        <ul class="tf-creneaux">
+          {% for e in task.time_entries %}
+          <li>
+            <span>{{ e.started_at | dt }} &rarr; {% if e.running %}{{ _("en cours") }}{% else %}{{ e.ended_at.strftime('%H:%M') }}{% endif %}{% if e.note %} &middot; {{ e.note }}{% endif %}</span>
+            <span class="tf-mono">{{ e.minutes | minutes }}</span>
+            <button type="submit" class="tf-lien" form="tf-entry-delete" formaction="/time-entries/{{ e.id }}/delete"
+                    data-confirm="{{ _("Supprimer ce creneau ?") }}" aria-label="{{ _("Supprimer ce creneau ?") }}">&times;</button>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        <details class="tf-manuel">
+          <summary>{{ _("Ajouter un creneau a la main") }}</summary>
+          <div class="tf-manuel-champs">
+            <label for="tf-m-jour">{{ _("Date") }}</label>
+            <input type="date" id="tf-m-jour" form="tf-manual" name="day" value="{{ today_iso() }}" required>
+            <label for="tf-m-debut">{{ _("Debut") }}</label>
+            <input type="time" id="tf-m-debut" form="tf-manual" name="start" required>
+            <label for="tf-m-fin">{{ _("Fin") }}</label>
+            <input type="time" id="tf-m-fin" form="tf-manual" name="end" required>
+            <label for="tf-m-note">{{ _("Note (facultatif)") }}</label>
+            <input type="text" id="tf-m-note" form="tf-manual" name="note" maxlength="200">
+          </div>
+          <button class="btn btn-sm" type="submit" form="tf-manual">{{ _("Ajouter le creneau") }}</button>
+          <p class="hint">{{ _("Pour les fois ou tu n'avais pas l'application sous la main. Un creneau qui finit avant son heure de debut est compris comme passant minuit.") }}</p>
+        </details>
+      </section>
+      {% endif %}
+
+      <section class="card tf-quoi">
+        <div class="field" data-tour="tf-categorie">
+          <label for="category_id">{{ _("Categorie") }}</label>
+          <select id="category_id" name="category_id">
+            <option value="">{{ _("Sans categorie") }}</option>
+            {% for c in categories %}
+            <option value="{{ c.id }}" {{ 'selected' if task and task.category_id == c.id }}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="new_category">{{ _("Ou en creer une") }}</label>
+          <input type="text" id="new_category" name="new_category" maxlength="80" placeholder="{{ _("ex. Reseau") }}">
+        </div>
+        <fieldset class="tf-segment tf-priorite">
+          <legend class="tf-label">{{ _("Priorite") }}</legend>
+          {% set prio = task.priority if task else 2 %}
+          <input type="radio" id="priority_1" name="priority" value="1" {{ 'checked' if prio == 1 }}>
+          <label for="priority_1" class="haute">{{ _("Haute") }}</label>
+          <input type="radio" id="priority_2" name="priority" value="2" {{ 'checked' if prio not in (1, 3) }}>
+          <label for="priority_2">{{ _("Normale") }}</label>
+          <input type="radio" id="priority_3" name="priority" value="3" {{ 'checked' if prio == 3 }}>
+          <label for="priority_3">{{ _("Basse") }}</label>
+        </fieldset>
+      </section>
+
+      {# Depuis la 2.7 : recurrence et rappels sont replies a la creation -- un
+         titre, une duree et une echeance suffisent pour la plupart des
+         taches. En modification, le bloc s'ouvre tout seul des que l'un de
+         ces reglages n'est plus celui par defaut. #}
+      <details class="plus-options" {{ 'open' if task and (task.repeat_every_days or task.has_custom_reminder or task.priority != 2) }}>
+      <summary>{{ _("Plus d'options : recurrence, rappels") }}</summary>
+      <div class="subcard">
+        <p class="eyebrow">{{ _("Recurrence") }}</p>
+        <div class="field">
+          <label for="repeat_every_days">{{ _("Repeter") }}</label>
+          <select id="repeat_every_days" name="repeat_every_days">
+            <option value="">{{ _("Jamais (tache unique)") }}</option>
+            {% for days in repeat_choices %}
+            <option value="{{ days }}" {{ 'selected' if task and task.repeat_every_days == days }}>{{ frequency_label(days) }}</option>
+            {% endfor %}
+            <option value="custom" {{ 'selected' if task and task.repeat_every_days and task.repeat_every_days not in repeat_choices }}>{{ _("Autre...") }}</option>
+          </select>
+          <input type="number" name="repeat_every_days_custom" id="repeat_every_days_custom"
+                 min="1" max="3650" placeholder="{{ _("tous les N jours") }}"
+                 class="spaced {{ '' if task and task.repeat_every_days and task.repeat_every_days not in repeat_choices else 'hidden' }}"
+                 value="{{ task.repeat_every_days if task and task.repeat_every_days and task.repeat_every_days not in repeat_choices else '' }}">
+        </div>
+        <div class="field">
+          <label for="repeat_from">{{ _("Compter") }}</label>
+          <select id="repeat_from" name="repeat_from">
+            {% for value, text in repeat_from_labels.items() %}
+            <option value="{{ value }}" {{ 'selected' if task and task.repeat_from == value }}>{{ _(text) }}</option>
+            {% endfor %}
+          </select>
+          <p class="hint">
+            {{ _("Depuis l'echeance : le rythme reste regulier meme en cas de retard. Depuis la realisation : l'intervalle est toujours respecte.") }}
+          </p>
+        </div>
+        <p class="hint">
+          {{ _("La prochaine occurrence est creee automatiquement au moment ou tu termines celle-ci, avec les memes reglages et les memes etapes.") }}
+        </p>
+      </div>
+
+      <div class="subcard" data-tour="tf-rappels">
+        <p class="eyebrow">{{ _("Rappels") }}</p>
+        <div class="field">
+          <select id="reminder_mode" name="reminder_mode" aria-label="{{ _("Rappels") }}">
+            <option value="default" {{ 'selected' if not (task and task.has_custom_reminder) }}>
+              {{ _("Suivre mes reglages : {0} j avant, {1} a {2}", (user.reminder_days_before), (frequency_label(user.reminder_every_days)), (user.reminder_time_str)) }}
+            </option>
+            <option value="custom" {{ 'selected' if task and task.has_custom_reminder }}>
+              {{ _("Reglages propres a cette tache") }}
+            </option>
+          </select>
+        </div>
+
+        {# Laisser un champ vide dans ce bloc = retomber sur le reglage du
+           compte pour ce champ precis. On peut donc ne changer que l'heure. #}
+        <div id="reminder-custom" class="{{ '' if task and task.has_custom_reminder else 'hidden' }}">
+          <div class="row">
+            <div class="field">
+              <label for="task_days_before">{{ _("Premier rappel (jours avant)") }}</label>
+              <input type="number" id="task_days_before" name="reminder_days_before"
+                     min="0" max="30" placeholder="{{ user.reminder_days_before }}"
+                     value="{{ task.reminder_days_before if task and task.reminder_days_before is not none else '' }}">
+            </div>
+            <div class="field">
+              <label for="task_reminder_time">{{ _("Heure d'envoi") }}</label>
+              <input type="time" id="task_reminder_time" name="reminder_time"
+                     value="{{ '%02d:%02d' % (task.reminder_hour, task.reminder_minute or 0) if task and task.reminder_hour is not none else '' }}">
+            </div>
+          </div>
+          <div class="field">
+            <label for="task_every_days">{{ _("Relancer") }}</label>
+            <select id="task_every_days" name="reminder_every_days">
+              <option value="">{{ _("Comme mes reglages ({0})", (frequency_label(user.reminder_every_days))) }}</option>
+              {% for days in reminder_frequencies %}
+              <option value="{{ days }}" {{ 'selected' if task and task.reminder_every_days == days }}>{{ frequency_label(days) }}</option>
+              {% endfor %}
+              <option value="custom" {{ 'selected' if task and task.reminder_every_days and task.reminder_every_days not in reminder_frequencies }}>{{ _("Autre...") }}</option>
+            </select>
+            <input type="number" name="reminder_every_days_custom" id="task_every_days_custom"
+                   min="1" max="90" placeholder="{{ _("tous les N jours") }}"
+                   class="spaced {{ '' if task and task.reminder_every_days and task.reminder_every_days not in reminder_frequencies else 'hidden' }}"
+                   value="{{ task.reminder_every_days if task and task.reminder_every_days and task.reminder_every_days not in reminder_frequencies else '' }}">
+            <p class="hint">{{ _("Un champ laisse vide reprend la valeur de tes reglages.") }}</p>
+          </div>
+        </div>
+      </div>
+      </details>
+    </aside>
+  </div>
+</form>
+
+{% if task %}
+{# Etapes et pieces jointes vivent dans leurs propres formulaires : imbriquer
+   un <form> dans un autre est interdit en HTML, et cocher une etape ne doit
+   pas obliger a enregistrer toute la tache. Meme grille que plus haut, pour
+   que les colonnes restent alignees. #}
+<div class="tf-cols tf-cols-bas">
+  <div class="tf-main">
+<div class="card">
+  <div class="card-head">
+    <h2>{{ _("Etapes") }}</h2>
+    {% if task.subtasks %}
+    <span class="dur">{{ task.subtasks_done }}/{{ task.subtasks | length }}</span>
+    {% endif %}
+  </div>
+
+  {% if task.subtasks %}
+  <div class="progress-line">
+    <div class="progress">
+      <div class="progress-fill {{ 'full' if task.subtask_progress == 100 }}"
+           style="width: {{ task.subtask_progress }}%"></div>
+    </div>
+    <span class="progress-pct">{{ task.subtask_progress }}%</span>
+  </div>
+
+  {# Une vraie case a cocher montre l'ETAT. Un bouton « Cocher » montrait
+     l'ACTION, ce qui se lit exactement a l'envers quand on parcourt la liste.
+     Le formulaire est soumis par le navigateur au changement de case. #}
+  <ul class="steplist">
+    {% for s in task.subtasks %}
+    <li class="{{ 'done' if s.done }}">
+      <form method="post" action="/subtasks/{{ s.id }}/toggle" class="inline step-check">{{ csrf_input(request) }}
+        <input type="hidden" name="redirect_to" value="/tasks/{{ task.id }}/edit">
+        <input type="checkbox" id="step{{ s.id }}" {{ 'checked' if s.done }}
+               data-autosubmit>
+        <label for="step{{ s.id }}" class="step-label">{{ s.label }}</label>
+        <noscript><button class="btn btn-sm" type="submit">{{ _("Valider") }}</button></noscript>
+      </form>
+      <div class="step-actions">
+        <form method="post" action="/subtasks/{{ s.id }}/move" class="inline">{{ csrf_input(request) }}
+          <input type="hidden" name="direction" value="up">
+          <button class="btn btn-sm btn-ghost" type="submit" title="{{ _("Monter") }}"
+                  {{ 'disabled' if loop.first }}>&uarr;</button>
+        </form>
+        <form method="post" action="/subtasks/{{ s.id }}/move" class="inline">{{ csrf_input(request) }}
+          <input type="hidden" name="direction" value="down">
+          <button class="btn btn-sm btn-ghost" type="submit" title="{{ _("Descendre") }}"
+                  {{ 'disabled' if loop.last }}>&darr;</button>
+        </form>
+        <form method="post" action="/subtasks/{{ s.id }}/delete" class="inline"
+              data-confirm="{{ _("Supprimer l'etape « {0} » ?", (s.label)) }}">{{ csrf_input(request) }}
+          <button class="btn btn-sm btn-danger" type="submit">{{ _("Supprimer") }}</button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  <form method="post" action="/tasks/{{ task.id }}/subtasks/new">{{ csrf_input(request) }}
+    <div class="field">
+      <label for="new_steps">{{ _("Ajouter des etapes") }}</label>
+      <textarea id="new_steps" name="label" rows="3"
+                placeholder="{{ _('Preparer&#10;Rediger&#10;Relire&#10;Envoyer') }}"></textarea>
+      <p class="hint">{{ _("Une etape par ligne : colle toute une liste d'un coup.") }}</p>
+    </div>
+    <button class="btn btn-sm btn-primary" type="submit">{{ _("Ajouter") }}</button>
+  </form>
+</div>
+  </div>
+  <aside class="tf-cote">
+<div class="card">
+  <div class="card-head">
+    <h2>{{ _("Pieces jointes") }}</h2>
+    <span class="dur">{{ task.attachments | length }}</span>
+  </div>
+
+  {% if task.attachments %}
+  <div class="attachments">
+    {% for a in task.attachments %}
+    <div class="attachment">
+      <a href="/attachments/{{ a.id }}" target="_blank">
+        {% if a.is_image %}
+        <img src="/attachments/{{ a.id }}" alt="{{ a.original_name }}" loading="lazy">
+        {% else %}
+        <span class="filetype">{{ _("PDF") }}</span>
+        {% endif %}
+      </a>
+      <div class="attachment-meta">
+        <span title="{{ a.original_name }}">{{ a.original_name }}</span>
+        <span class="dur">{{ a.size_label }}</span>
+      </div>
+      <form method="post" action="/attachments/{{ a.id }}/delete"
+            data-confirm="{{ _("Supprimer ce fichier ?") }}">{{ csrf_input(request) }}
+        <button class="btn btn-sm btn-ghost" type="submit">{{ _("Supprimer") }}</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <form method="post" action="/tasks/{{ task.id }}/attachments"
+        enctype="multipart/form-data">{{ csrf_input(request) }}
+    <div class="field">
+      <label for="upload">{{ _("Ajouter un plan ou une photo") }}</label>
+      <input type="file" id="upload" name="upload"
+             accept="image/jpeg,image/png,image/webp,image/gif,image/heic,application/pdf" required>
+      <p class="hint">{{ _("JPG, PNG, WEBP, GIF, HEIC ou PDF. 10 Mo maximum.") }}</p>
+    </div>
+    <button class="btn btn-sm btn-primary" type="submit">{{ _("Televerser") }}</button>
+  </form>
+</div>
+    <form method="post" action="/tasks/{{ task.id }}/delete" class="tf-supprimer"
+          data-confirm="{{ _("Supprimer definitivement cette tache ?") }}">{{ csrf_input(request) }}
+      <button class="btn btn-danger btn-sm" type="submit">{{ _("Supprimer la tache") }}</button>
+    </form>
+  </aside>
+</div>
+{% endif %}
+
+{# Barre du bas, toujours visible. « Marquer terminee » ouvre d'abord la
+   question de la duree reelle (script plus bas) ; sans JavaScript, le bouton
+   termine directement avec le temps chronometre, sinon l'estimation. La
+   liste de la duree reelle reste desactivee tant que la question est
+   fermee : sinon « Enregistrer » l'enverrait aussi et ecraserait la duree. #}
+<div class="tf-barre">
+  {% if task and not termine %}
+  <div class="tf-fin hidden" id="tf-fin">
+    {% set propose = task.tracked_minutes or task.estimated_minutes %}
+    <div class="tf-fin-duree">
+      {{ duration_select("actual_minutes", propose, "Combien de temps ca a vraiment pris ?", None, "task-form", True) }}
+    </div>
+    <p class="hint">
+      {% if task.tracked_minutes %}{{ _("Propose : le temps du chronometre ({0}).", (task.tracked_minutes | minutes)) }}{% elif task.estimated_minutes %}{{ _("Propose : la duree estimee ({0}).", (task.estimated_minutes | minutes)) }}{% endif %}
+      {% if en_cours %}{{ _("Le chronometre sera arrete.") }}{% endif %}
+    </p>
+    <div class="tf-fin-actions">
+      <button type="button" class="btn btn-ghost" data-tf-fin-annuler>{{ _("Pas encore") }}</button>
+      <button type="submit" class="btn btn-primary" form="task-form" name="finish" value="1">{{ _("Confirmer") }}</button>
+    </div>
+  </div>
+  {% endif %}
+  <div class="tf-barre-in">
+    <span class="hint tf-barre-note">{{ _("Les modifications ne partent qu'avec « Enregistrer ».") if task else '' }}</span>
+    {{ _("<a class=\"btn btn-ghost\" href=\"/tasks\">Annuler</a>") }}
+    <button class="btn {{ 'btn-primary' if not task or termine else 'btn-contour' }}" type="submit" form="task-form">{{ _("Enregistrer") if task else _("Creer la tache") }}</button>
+    {% if task and not termine %}
+    <button class="btn btn-primary" type="submit" form="task-form" name="finish" value="1" data-tf-terminer>&check; {{ _("Marquer terminee") }}</button>
+    {% endif %}
+  </div>
+</div>
+
+{% if task %}
+{# Formulaires des actions secondaires, vises par form="..." plus haut. #}
+<form id="tf-timer-start" method="post" action="/tasks/{{ task.id }}/timer/start" hidden>{{ csrf_input(request) }}
+  <input type="hidden" name="redirect_to" value="/tasks/{{ task.id }}/edit"></form>
+<form id="tf-timer-stop" method="post" action="/timer/stop" hidden>{{ csrf_input(request) }}
+  <input type="hidden" name="redirect_to" value="/tasks/{{ task.id }}/edit"></form>
+<form id="tf-entry-delete" method="post" action="/time-entries/0/delete" hidden>{{ csrf_input(request) }}</form>
+<form id="tf-manual" method="post" action="/tasks/{{ task.id }}/time-entries/new" hidden>{{ csrf_input(request) }}</form>
+<form id="tf-snooze" method="post" action="/tasks/{{ task.id }}/snooze" hidden>{{ csrf_input(request) }}
+  <input type="hidden" name="redirect_to" value="/tasks/{{ task.id }}/edit"></form>
+<form id="tf-snooze-libre" method="post" action="/tasks/{{ task.id }}/snooze" hidden>{{ csrf_input(request) }}
+  <input type="hidden" name="redirect_to" value="/tasks/{{ task.id }}/edit"></form>
+<form id="tf-reopen" method="post" action="/tasks/{{ task.id }}/reopen" hidden>{{ csrf_input(request) }}
+  <input type="hidden" name="redirect_to" value="/tasks/{{ task.id }}/edit"></form>
+{% endif %}
+
+<script nonce="{{ csp_nonce(request) }}">
+{# Definition des champs de chaque categorie, envoyee d'un bloc par le
+ * serveur : { "3": [{id, label, role, choices}, ...], ... }
+ * Aucun appel reseau au changement de categorie, tout est deja la. #}
+const CATEGORY_FIELDS = {{ category_fields | tojson }};
+const TASK_ATTRS = {{ task_attrs | tojson }};
+
+const categorySelect = document.getElementById('category_id');
+const fieldsBox = document.getElementById('cat-fields');
+const fieldsBody = document.getElementById('cat-fields-body');
+const fieldsTitle = document.getElementById('cat-fields-title');
+const estimate = document.getElementById('estimated_minutes');
+const hint = document.getElementById('estimated_minutes_hint');
+const isNew = {{ 'false' if task else 'true' }};
+
+{# --- duree libre : meme lecture que le serveur (utils.parse_duree) ------ #}
+function lireDuree(texte) {
+  const s = String(texte || '').trim().toLowerCase();
+  if (!s) return null;
+  let total;
+  let m = s.match(/^(\d+):([0-5]\d)$/);
+  if (m) {
+    total = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+  } else {
+    m = s.match(/^(?:(\d+(?:[.,]\d+)?)\s*(?:h|hr|hrs|heures?|hours?))?\s*(?:(\d+)\s*(?:m|mn|min|mins|minutes?)?)?$/);
+    if (!m || (m[1] === undefined && m[2] === undefined)) return null;
+    const h = m[1] !== undefined ? m[1].replace(',', '.') : null;
+    if (h && h.indexOf('.') >= 0 && m[2] !== undefined) return null;
+    total = (h ? Math.round(parseFloat(h) * 60) : 0) + (m[2] !== undefined ? parseInt(m[2], 10) : 0);
+  }
+  return total >= 1 && total <= 10080 ? total : null;
+}
+function ecrireDuree(minutes) {
+  if (minutes < 60) return minutes + 'min';
+  const h = Math.floor(minutes / 60), r = minutes % 60;
+  return r ? h + 'h' + String(r).padStart(2, '0') : h + 'h';
+}
+window.tfLireDuree = lireDuree;
+window.tfEcrireDuree = ecrireDuree;
+if (estimate) {
+  {# Le navigateur refuse d'envoyer un texte illisible, avec ce message. #}
+  const verifierDuree = function () {
+    const ok = !estimate.value.trim() || lireDuree(estimate.value) !== null;
+    estimate.setCustomValidity(ok ? '' : {{ _("Duree non reconnue : ecris par exemple 1h30, 45min ou 90.") | tojson }});
+  };
+  estimate.addEventListener('input', verifierDuree);
+  estimate.addEventListener('blur', function () {
+    {# A la sortie du champ, on le remet au propre : « 90 » devient « 1h30 ». #}
+    const v = lireDuree(estimate.value);
+    if (v !== null) { estimate.value = ecrireDuree(v); estimate.dispatchEvent(new Event('change', { bubbles: true })); }
+    verifierDuree();
+  });
+}
+
+{# --- listes deroulantes de duree : option "Autre" -> champ nombre ------- #}
+document.querySelectorAll('select[data-duration]').forEach(function (select) {
+  const custom = document.getElementById(select.id + '_custom');
+  function sync() {
+    custom.classList.toggle('hidden', select.value !== 'custom');
+    if (select.value === 'custom') custom.focus();
+  }
+  select.addEventListener('change', sync);
+  sync();
+});
+
+{# --- bloc rappels : reglages du compte ou reglages propres a la tache --- #}
+(function () {
+  const mode = document.getElementById('reminder_mode');
+  const block = document.getElementById('reminder-custom');
+  mode.addEventListener('change', function () {
+    block.classList.toggle('hidden', mode.value !== 'custom');
+  });
+
+  const every = document.getElementById('task_every_days');
+  const everyCustom = document.getElementById('task_every_days_custom');
+  every.addEventListener('change', function () {
+    everyCustom.classList.toggle('hidden', every.value !== 'custom');
+    if (every.value === 'custom') everyCustom.focus();
+  });
+
+  const repeat = document.getElementById('repeat_every_days');
+  const repeatCustom = document.getElementById('repeat_every_days_custom');
+  repeat.addEventListener('change', function () {
+    repeatCustom.classList.toggle('hidden', repeat.value !== 'custom');
+    if (repeat.value === 'custom') repeatCustom.focus();
+  });
+})();
+
+{# --- champs propres a la categorie ------------------------------------- #}
+function optionTag(value, selected) {
+  const opt = document.createElement('option');
+  opt.value = value;
+  opt.textContent = value;
+  opt.selected = selected;
+  return opt;
+}
+
+function buildField(field) {
+  const wrap = document.createElement('div');
+  wrap.className = 'field';
+
+  const label = document.createElement('label');
+  label.setAttribute('for', 'attr_' + field.id);
+  label.textContent = field.label;
+  wrap.appendChild(label);
+
+  const saved = TASK_ATTRS[String(field.id)] || '';
+
+  {# quantite : un simple compteur #}
+  if (field.role === 'quantity') {
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.id = 'attr_' + field.id;
+    input.name = 'attr_' + field.id;
+    input.min = '1';
+    input.step = '1';
+    input.value = saved || '1';
+    input.addEventListener('change', refreshSuggestion);
+    wrap.appendChild(input);
+    return wrap;
+  }
+
+  {# pas d'options definies : saisie libre #}
+  if (!field.choices.length) {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.id = 'attr_' + field.id;
+    input.name = 'attr_' + field.id;
+    input.maxLength = 200;
+    input.value = saved;
+    if (field.role === 'variant') input.addEventListener('change', refreshSuggestion);
+    wrap.appendChild(input);
+    return wrap;
+  }
+
+  {# liste deroulante + saisie libre via "Autre" #}
+  const select = document.createElement('select');
+  select.id = 'attr_' + field.id;
+  select.name = 'attr_' + field.id;
+  select.appendChild(optionTag('', false));
+  select.firstChild.textContent = '--';
+
+  let matched = false;
+  field.choices.forEach(function (choice) {
+    const isSel = choice.toLowerCase() === saved.toLowerCase();
+    if (isSel) matched = true;
+    select.appendChild(optionTag(choice, isSel));
+  });
+
+  const other = document.createElement('option');
+  other.value = '__other__';
+  other.textContent = {{ _('Autre...') | tojson }};
+  other.selected = saved !== '' && !matched;
+  select.appendChild(other);
+
+  const free = document.createElement('input');
+  free.type = 'text';
+  free.name = 'attr_' + field.id + '_other';
+  free.maxLength = 200;
+  free.placeholder = {{ _('nouvelle valeur') | tojson }};
+  free.className = 'spaced' + (other.selected ? '' : ' hidden');
+  if (other.selected) free.value = saved;
+
+  select.addEventListener('change', function () {
+    free.classList.toggle('hidden', select.value !== '__other__');
+    if (select.value === '__other__') free.focus();
+    refreshSuggestion();
+  });
+  {# une valeur tapee a la main est aussi un point de reference : on
+     redemande une estimation des que la saisie est terminee #}
+  free.addEventListener('change', refreshSuggestion);
+
+  wrap.appendChild(select);
+  wrap.appendChild(free);
+  return wrap;
+}
+
+function renderFields() {
+  fieldsBody.innerHTML = '';
+  const fields = CATEGORY_FIELDS[categorySelect.value] || [];
+  if (!fields.length) {
+    fieldsBox.classList.add('hidden');
+    return;
+  }
+  const option = categorySelect.options[categorySelect.selectedIndex];
+  fieldsTitle.textContent = {{ _('Details') | tojson }} + ' ' + (option ? option.textContent : '');
+  fields.forEach(function (field) { fieldsBody.appendChild(buildField(field)); });
+  fieldsBox.classList.remove('hidden');
+}
+
+{# --- valeurs de reference envoyees a l'estimateur ---------------------- #}
+function currentReference() {
+  const fields = CATEGORY_FIELDS[categorySelect.value] || [];
+  let variant = '';
+  let quantity = 1;
+
+  fields.forEach(function (field) {
+    const el = document.getElementById('attr_' + field.id);
+    if (!el) return;
+    let value = el.value;
+    if (value === '__other__') {
+      const free = document.getElementsByName('attr_' + field.id + '_other')[0];
+      value = free ? free.value : '';
+    }
+    if (field.role === 'variant' && !variant) variant = value;
+    if (field.role === 'quantity') quantity = parseInt(value, 10) || 1;
+  });
+
+  return { variant: variant, quantity: quantity };
+}
+
+async function refreshSuggestion() {
+  if (!hint) return;
+  const id = categorySelect.value;
+  const ref = currentReference();
+
+  const params = new URLSearchParams();
+  if (id) params.set('category_id', id);
+  if (ref.variant) params.set('variant', ref.variant);
+  params.set('quantity', ref.quantity);
+
+  try {
+    const data = await (await fetch('/api/estimate?' + params.toString())).json();
+    if (!data.label) {
+      hint.textContent = {{ _("Pas encore assez d'historique : estime a la main.") | tojson }};
+      return;
+    }
+
+    let source;
+    if (data.basis === 'variant') {
+      source = data.samples + ' ' + {{ _('tache(s) du meme type') | tojson }};
+    } else if (data.basis === 'category') {
+      source = data.samples + ' ' + {{ _('tache(s) de cette categorie') | tojson }};
+    } else {
+      source = data.samples + ' ' + {{ _('dernieres taches, toutes categories') | tojson }};
+    }
+    {# L'ecart vient juste apres le chiffre : c'est ce qui distingue
+       « 2 h, toujours 2 h » de « 2 h en moyenne, entre 1 h et 4 h ». #}
+    let text = {{ _('Suggestion :') | tojson }} + ' ' + data.label;
+    if (data.spread_label) text += ' \u00b1 ' + data.spread_label;
+    text += ' (' + source;
+    if (data.model === 'base' && data.base_label && data.per_unit_label) {
+      {# 2.9 : part fixe + part par unite, appris sur l'historique. #}
+      text += ', ' + {{ _('{0} de base + {1} par unite') | tojson }}
+        .replace('{0}', data.base_label).replace('{1}', data.per_unit_label);
+    } else if (data.quantity > 1 && data.per_unit_label) {
+      text += ', ' + data.per_unit_label + ' ' + {{ _('par unite x') | tojson }} + ' ' + data.quantity;
+    }
+    text += ')';
+    if (data.confidence_label) text += ' \u2014 ' + data.confidence_label;
+    if (data.beyond) {
+      text += '. ' + {{ _("Au-dela de ta plus grande quantite jusqu'ici ({0}) : calcul prolonge, a verifier") | tojson }}
+        .replace('{0}', data.max_seen);
+    }
+    hint.textContent = text + '.';
+
+    {# on ne remplace jamais une valeur deja saisie #}
+    if (isNew && !estimate.value && data.snapped) {
+      estimate.value = ecrireDuree(data.snapped);
+      estimate.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  } catch (e) {
+    hint.textContent = '\u00a0';
+  }
+}
+
+categorySelect.addEventListener('change', function () {
+  renderFields();
+  refreshSuggestion();
+});
+
+renderFields();
+refreshSuggestion();
+</script>
+
+<script nonce="{{ csp_nonce(request) }}">
+{# 3.8 -- fiche de tache : pastilles de duree, apercu du creneau,
+   chronometre en direct, question « duree reelle » avant de terminer. #}
+(function () {
+  'use strict';
+  var estimee = document.getElementById('estimated_minutes');
+  var echeance = document.getElementById('deadline');
+
+  {# --- pastilles : elles remplissent la liste, qui reste la reference --- #}
+  var pastilles = document.querySelectorAll('[data-tf-pastille]');
+  function syncPastilles() {
+    var v = estimee ? window.tfLireDuree(estimee.value) : null;
+    var surPastille = false;
+    pastilles.forEach(function (b) {
+      var oui = v !== null && v === parseInt(b.dataset.tfPastille, 10);
+      if (oui) surPastille = true;
+      b.setAttribute('aria-pressed', String(oui));
+    });
+    if (estimee) estimee.classList.toggle('perso', v !== null && !surPastille);
+  }
+  pastilles.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (!estimee) return;
+      estimee.value = window.tfEcrireDuree(parseInt(b.dataset.tfPastille, 10));
+      estimee.setCustomValidity('');
+      estimee.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
+
+  {# --- apercu : la fenetre qui finit a l'echeance, selon la duree ------- #}
+  var boite = document.querySelector('[data-tf-creneau]');
+  var texte = document.querySelector('[data-tf-creneau-texte]');
+  var bloc = document.querySelector('[data-tf-creneau-bloc]');
+  var langue = document.documentElement.lang || 'fr';
+  function hm(d) { return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function jour(d) { return d.toLocaleDateString(langue, { weekday: 'short' }); }
+  function apercu() {
+    syncPastilles();
+    if (!boite) return;
+    var minutes = estimee ? window.tfLireDuree(estimee.value) : null;
+    var fin = echeance && echeance.value ? new Date(echeance.value) : null;
+    if (!minutes || !fin || isNaN(fin)) { boite.classList.add('hidden'); return; }
+    var debut = new Date(fin.getTime() - minutes * 60000);
+    var memeJour = debut.toDateString() === fin.toDateString();
+    texte.textContent = memeJour
+      ? jour(fin) + ' ' + hm(debut) + ' → ' + hm(fin)
+      : jour(debut) + ' ' + hm(debut) + ' → ' + jour(fin) + ' ' + hm(fin);
+    var minuit = new Date(fin); minuit.setHours(0, 0, 0, 0);
+    var g = Math.max(0, (debut - minuit) / 60000), dr = (fin - minuit) / 60000;
+    bloc.style.left = (g / 14.4).toFixed(2) + '%';
+    bloc.style.width = Math.max((dr - g) / 14.4, 0.6).toFixed(2) + '%';
+    boite.classList.remove('hidden');
+  }
+  if (estimee) { estimee.addEventListener('change', apercu); estimee.addEventListener('input', apercu); }
+  if (echeance) echeance.addEventListener('input', apercu);
+  apercu();
+
+  {# --- chronometre : le temps total, qui avance tant qu'il tourne ------- #}
+  var chrono = document.querySelector('[data-tf-chrono]');
+  if (chrono && chrono.dataset.debut) {
+    var base = parseInt(chrono.dataset.base, 10) || 0;
+    var depart = new Date(chrono.dataset.debut).getTime();
+    var tic = function () {
+      var s = base + Math.max(0, Math.floor((Date.now() - depart) / 1000));
+      chrono.textContent = Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    };
+    tic(); setInterval(tic, 1000);
+  }
+
+  {# --- « Marquer terminee » : d'abord la duree reelle -------------------- #}
+  var fin = document.getElementById('tf-fin');
+  var terminer = document.querySelector('[data-tf-terminer]');
+  if (fin && terminer) {
+    var champs = fin.querySelectorAll('select, input');
+    var ouvrir = function (oui) {
+      fin.classList.toggle('hidden', !oui);
+      champs.forEach(function (c) { c.disabled = !oui; });
+      terminer.classList.toggle('hidden', oui);
+    };
+    terminer.addEventListener('click', function (e) {
+      e.preventDefault();
+      ouvrir(true);
+      var liste = fin.querySelector('select');
+      if (liste) liste.focus();
+    });
+    fin.querySelector('[data-tf-fin-annuler]').addEventListener('click', function () { ouvrir(false); terminer.focus(); });
+  }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Guide d'utilisation : {0}", _(modele.label)) }} - Taskflow{% endblock %}
+{% block main_class %}narrow{% endblock %}
+
+{# 3.5 : guide d'un modele de projet (app/modeles_projet.py) : une video
+   tournee dans l'application, puis les memes etapes par ecrit. #}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow"><a href="{{ retour }}">&larr; {{ _("Retour") }}</a></span>
+    <h1>{{ _("Guide d'utilisation : {0}", _(modele.label)) }}</h1>
+    <p>{{ _(modele.description) }}</p>
+  </div>
+</div>
+
+<div class="card guide-video">
+  <video controls preload="metadata" playsinline
+         poster="{{ asset('guides/' ~ video ~ '.jpg') }}">
+    <source src="{{ asset('guides/' ~ video ~ '.mp4') }}" type="video/mp4">
+  </video>
+  <p class="hint">{{ _("Video sans son : les explications sont ecrites a l'ecran.") }}</p>
+</div>
+
+{% if modele.etapes %}
+<div class="card">
+  <div class="card-head"><h2>{{ _("Les etapes") }}</h2></div>
+  <ol class="guide-etapes">
+    {% for e in modele.etapes %}<li>{{ _(e) }}</li>{% endfor %}
+  </ol>
+</div>
+{% endif %}
+{% endblock %}

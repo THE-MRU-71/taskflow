@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Designer - Taskflow") }}{% endblock %}
+
+{# Banc d'essai visuel (3.1), administrateur seul. Chaque carte est un vrai
+   formulaire : le changement marche sans JavaScript. Le choix reste dans la
+   session (app/designs.py) : rien en base, aucun autre compte concerne. #}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">{{ _("Administration") }}</span>
+    <h1>{{ _("Designer") }}</h1>
+    <p>{{ _("Essaie un habillage sur tes propres pages. Toi seul le vois : les autres comptes gardent l'interface habituelle.") }}</p>
+  </div>
+</div>
+
+{% if flash %}
+<div class="notice{% if flash.kind == 'error' %} error{% endif %}">{{ flash.message }}</div>
+{% endif %}
+
+<div class="design-grid">
+  <form method="post" action="/admin/designer" class="card design-card{{ ' on' if not actif }}">{{ csrf_input(request) }}
+    <input type="hidden" name="design" value="">
+    <div class="design-thumb t-origine" aria-hidden="true"><span class="dt-nav"></span><span class="dt-main"><i></i><i></i><i></i></span></div>
+    <div class="design-text">
+      <h2>{{ _("Origine") }}</h2>
+      <p class="hint">{{ _("L'interface actuelle de Taskflow, avec ton theme et ta couleur d'accent.") }}</p>
+    </div>
+    {% if not actif %}<span class="tag">{{ _("Actif") }}</span>
+    {% else %}<button class="btn btn-sm" type="submit">{{ _("Revenir a l'origine") }}</button>{% endif %}
+  </form>
+  {% for d in designs %}
+  <form method="post" action="/admin/designer" class="card design-card{{ ' on' if actif == d.key }}">{{ csrf_input(request) }}
+    <input type="hidden" name="design" value="{{ d.key }}">
+    <div class="design-thumb t-{{ d.key }}" aria-hidden="true"><span class="dt-nav"></span><span class="dt-main"><i></i><i></i><i></i></span></div>
+    <div class="design-text">
+      <h2>{{ d.name }}</h2>
+      {% if d.inspired %}<span class="eyebrow">{{ _("inspire de {0}", d.inspired) }}</span>{% endif %}
+      <p class="hint">{{ _(d.description) }}</p>
+    </div>
+    {% if actif == d.key %}<span class="tag">{{ _("Actif") }}</span>
+    {% else %}<button class="btn btn-primary btn-sm" type="submit">{{ _("Essayer") }}</button>{% endif %}
+  </form>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("Pages a parcourir") }}</h2></div>
+  <p class="hint">{{ _("Un habillage se juge sur les pages chargees : passe par chacune avant de trancher.") }}</p>
+  <div class="actions spaced">
+    {{ _("<a class=\"btn btn-sm\" href=\"/\">Tableau de bord</a> <a class=\"btn btn-sm\" href=\"/tasks\">Taches</a> <a class=\"btn btn-sm\" href=\"/calendar\">Calendrier</a> <a class=\"btn btn-sm\" href=\"/replan\">Planning</a> <a class=\"btn btn-sm\" href=\"/projets\">Projets</a> <a class=\"btn btn-sm\" href=\"/settings\">Reglages</a>") }}
+  </div>
+  <p class="hint">{{ _("Le choix est garde dans ta session : l'interface d'origine revient a la deconnexion. Rien n'est enregistre en base, et le telephone garde la navigation du bas.") }}</p>
+</div>
+{% endblock %}

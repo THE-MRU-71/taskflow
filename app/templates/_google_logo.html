@@ -1,0 +1,4 @@
+{# 3.6 : le « G » officiel de Google, a telecharger depuis la page des
+   regles de marque de Google (voir README, « Connexion avec Google ») et a
+   poser dans app/static/img/google-g.svg. Absent : bouton sans logo. #}
+{% if google_logo %}<img src="{{ asset('img/google-g.svg') }}" alt="" width="18" height="18">{% endif %}

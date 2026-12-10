@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Configuration des mails - Taskflow") }}{% endblock %}
+{% block main_class %}{{ 'auth' if mode == 'premier' else 'narrow' }}{% endblock %}
+
+{# 3.9.0. Deux usages : premier lancement (aucun compte, pas de SMTP dans
+   .env), puis compte administrateur seul, qui redonne son mot de passe.
+   Le mot de passe SMTP n'est jamais renvoye au navigateur. #}
+{% block content %}
+{% if mode == 'premier' %}
+<div class="auth-card">
+  <h1>{{ _("Taskflow") }}</h1>
+  <p class="sub">{{ _("Premier lancement : envoi des mails") }}</p>
+{% else %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">{{ _("Administration") }}</span>
+    <h1>{{ _("Envoi des mails") }}</h1>
+    <p>{{ _("Serveur d'envoi utilise pour les rappels, les liens de connexion et les avis a l'administrateur.") }}</p>
+  </div>
+</div>
+{% endif %}
+
+  {% if flash %}<div class="notice{% if flash.kind == 'error' %} error{% endif %}">{{ flash.message }}</div>{% endif %}
+  {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+  {% if info %}<div class="notice">{{ info }}</div>{% endif %}
+
+  <div class="card">
+    {% if mode == 'premier' %}
+    <p class="hint" style="margin-top:0">
+      {{ _("Taskflow envoie des rappels, des liens de confirmation et de mot de passe oublie. Renseigne ton serveur d'envoi (SMTP), ou passe cette etape : les mails seront alors ecrits dans les logs, et tu pourras les configurer plus tard depuis Reglages > A propos.") }}
+    </p>
+    {% elif depuis_interface %}
+    <p class="hint" style="margin-top:0">{{ _("Ces reglages ont ete enregistres depuis cette page : ils priment sur ceux du fichier .env.") }}</p>
+    {% else %}
+    <p class="hint" style="margin-top:0">{{ _("Valeurs actuelles : celles du fichier .env. En enregistrant ici, elles seront remplacees par celles de cette page.") }}</p>
+    {% endif %}
+
+    <form method="post" action="/configuration/mails">{{ csrf_input(request) }}
+      <div class="row">
+        <div class="field">
+          <label for="smtp_host">{{ _("Serveur SMTP (envoi)") }}</label>
+          <input type="text" id="smtp_host" name="smtp_host" value="{{ v.smtp_host or '' }}"
+                 placeholder="smtp.gmail.com" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="smtp_port">{{ _("Port") }}</label>
+          <input type="number" id="smtp_port" name="smtp_port" min="1" max="65535" value="{{ v.smtp_port or 587 }}">
+        </div>
+      </div>
+      <div class="field">
+        <label for="securite">{{ _("Securite de la connexion") }}</label>
+        <select id="securite" name="securite">
+          <option value="starttls" {{ 'selected' if v.securite == 'starttls' }}>{{ _("STARTTLS (port 587, le plus courant)") }}</option>
+          <option value="ssl" {{ 'selected' if v.securite == 'ssl' }}>{{ _("SSL/TLS (port 465)") }}</option>
+          <option value="aucune" {{ 'selected' if v.securite == 'aucune' }}>{{ _("Aucune (serveur local uniquement)") }}</option>
+        </select>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="smtp_user">{{ _("Identifiant") }}</label>
+          <input type="text" id="smtp_user" name="smtp_user" value="{{ v.smtp_user or '' }}"
+                 placeholder="moi@gmail.com" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="smtp_password">{{ _("Mot de passe") }}</label>
+          <input type="password" id="smtp_password" name="smtp_password" autocomplete="new-password"
+                 placeholder="{{ _('inchange') if v.mot_de_passe_connu else '' }}">
+        </div>
+      </div>
+      <p class="hint">{{ _("Avec Gmail, il faut un mot de passe d'application (16 caracteres), pas ton mot de passe habituel. Laisse le champ vide pour garder le mot de passe deja enregistre.") }}</p>
+      <div class="field">
+        <label for="smtp_from">{{ _("Expediteur (From)") }}</label>
+        <input type="email" id="smtp_from" name="smtp_from" value="{{ v.smtp_from or '' }}" placeholder="taskflow@mondomaine.tld">
+        <p class="hint">{{ _("Vide = l'identifiant ci-dessus. La plupart des fournisseurs exigent que les deux soient identiques.") }}</p>
+      </div>
+      <div class="field">
+        <label for="admin_email">{{ _("Destinataire des avis (administrateur)") }}</label>
+        <input type="email" id="admin_email" name="admin_email" value="{{ v.admin_email or '' }}" autocomplete="email">
+        <p class="hint">
+          {% if mode == 'premier' %}
+          {{ _("Recoit les avis (nouveaux comptes, demandes d'acces, alertes) et le mail de test. Cree ensuite ton compte avec cette meme adresse : il deviendra le compte administrateur.") }}
+          {% else %}
+          {{ _("Recoit les avis et le mail de test. Attention : c'est aussi l'adresse du compte administrateur. Une autre adresse fait perdre l'administration a ce compte.") }}
+          {% endif %}
+        </p>
+      </div>
+      {% if mode == 'admin' %}
+      <div class="field">
+        <label for="admin_password">{{ _("Ton mot de passe Taskflow (confirmation)") }}</label>
+        <input type="password" id="admin_password" name="admin_password" required autocomplete="current-password">
+      </div>
+      {% endif %}
+
+      <div class="actions spaced">
+        <button class="btn btn-primary" type="submit" name="action" value="save">
+          {{ _("Enregistrer et continuer") if mode == 'premier' else _("Enregistrer") }}
+        </button>
+        <button class="btn" type="submit" name="action" value="test">{{ _("Enregistrer et envoyer un test") }}</button>
+        {% if mode == 'admin' and depuis_interface %}
+        <button class="btn btn-sm" type="submit" name="action" value="reset" formnovalidate>{{ _("Revenir aux valeurs du .env") }}</button>
+        {% endif %}
+      </div>
+    </form>
+
+    {% if mode == 'premier' %}
+    <form method="post" action="/configuration/mails" class="spaced">{{ csrf_input(request) }}
+      <button class="btn btn-sm" type="submit" name="action" value="skip" formnovalidate>{{ _("Passer cette etape") }}</button>
+    </form>
+    {% endif %}
+  </div>
+
+{% if mode == 'premier' %}
+  <p class="auth-alt">{{ _("<a href=\"/register\">Creer le compte</a>") if v.smtp_host else '' }}</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}{{ groupe.name }} - {{ projet.name }} - Taskflow{% endblock %}
+{% block main_class %}narrow{% endblock %}
+
+{# 3.3 : fiche d'un groupe du budget. Modifiable par le proprietaire et par
+   le responsable du groupe (budget.peut_modifier) ; lisible par tous les
+   membres du projet. #}
+{% block content %}
+{% set dev = projet.devise %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow"><a href="/projets/{{ projet.id }}/budget">{{ _("Budget") }} &middot; {{ projet.name }}</a></span>
+    <h1>{{ groupe.name }}</h1>
+    <p>{{ _("Responsable : {0} &middot; {1} personne(s)", responsable, ligne.personnes) }}</p>
+  </div>
+</div>
+
+{% if flash %}
+<div class="notice{% if flash.kind == 'error' %} error{% endif %}">{{ flash.message }}</div>
+{% endif %}
+
+<div class="stats stats-3">
+  <div class="stat"><div class="value money">{{ ligne.du | argent(dev) }}</div><div class="label">{{ _("du") }}</div></div>
+  <div class="stat"><div class="value money">{{ ligne.paye | argent(dev) }}</div><div class="label">{{ _("deja paye") }}</div></div>
+  <div class="stat {{ 'danger' if ligne.reste > 0 }}"><div class="value money">{{ ligne.reste | argent(dev) }}</div>
+    <div class="label">{{ _("reste a payer") if ligne.reste >= 0 else _("trop percu") }}</div></div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("Paiements") }}</h2><span class="dur">{{ groupe.paiements | length }}</span></div>
+  {% for p in groupe.paiements %}
+  <div class="invite-ligne">
+    <div>
+      <strong>{{ p.montant | argent(dev) }}</strong>
+      <span class="hint">&middot; {{ _("le {0}", (p.recu_le | day)) }}{% if p.moyen %} &middot; {{ p.moyen }}{% endif %}{% if p.saisi_par %} &middot; {{ _("saisi par {0}", p.saisi_par) }}{% endif %}</span>
+      {% if p.note %}<br><span class="hint">{{ p.note }}</span>{% endif %}
+    </div>
+    {% if modifiable %}
+    <form method="post" action="/projets/{{ projet.id }}/budget/groupes/{{ groupe.id }}/paiements/{{ p.id }}/supprimer"
+          data-confirm="{{ _("Supprimer ce paiement ?") }}">{{ csrf_input(request) }}
+      <button class="btn btn-sm btn-ghost" type="submit" aria-label="{{ _("Supprimer le paiement") }}" title="{{ _("Supprimer le paiement") }}">&times;</button>
+    </form>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="hint">{{ _("Aucun paiement pour l'instant.") }}</p>
+  {% endfor %}
+
+  {% if modifiable %}
+  <form method="post" action="/projets/{{ projet.id }}/budget/groupes/{{ groupe.id }}/paiements" class="spaced">{{ csrf_input(request) }}
+    <div class="row">
+      <div class="field">
+        <label for="p-montant">{{ _("Montant recu ({0})", dev) }}</label>
+        <input type="text" id="p-montant" name="montant" inputmode="decimal" required
+               value="{{ ligne.reste | saisie if ligne.reste > 0 }}" class="input-montant">
+      </div>
+      <div class="field">
+        <label for="p-date">{{ _("Recu le") }}</label>
+        <input type="date" id="p-date" name="recu_le" value="{{ aujourdhui }}">
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="p-moyen">{{ _("Moyen (facultatif)") }}</label>
+        <input type="text" id="p-moyen" name="moyen" maxlength="30" list="moyens">
+        <datalist id="moyens">
+          <option value="{{ _("Especes") }}"><option value="{{ _("Carte") }}"><option value="{{ _("Virement") }}"><option value="{{ _("Cheque") }}">
+        </datalist>
+      </div>
+      <div class="field">
+        <label for="p-note">{{ _("Note (facultatif)") }}</label>
+        <input type="text" id="p-note" name="note" maxlength="200">
+      </div>
+    </div>
+    <div class="actions"><button class="btn btn-primary btn-sm" type="submit">{{ _("Enregistrer le paiement") }}</button></div>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("Tache d'encaissement") }}</h2></div>
+  {% if tache and tache.status != 'done' %}
+  <p>{{ _("En cours chez {0} : « {1} ». Elle se terminera toute seule quand le groupe aura tout paye.", responsable, tache.title) }}</p>
+  {% elif tache %}
+  <p class="hint">{{ _("Terminee : le groupe a tout paye.") }}</p>
+  {% elif ligne.reste <= 0 %}
+  <p class="hint">{{ _("Rien a encaisser pour l'instant.") }}</p>
+  {% elif not (groupe.responsable and groupe.responsable.status == 'active') %}
+  <p class="hint">{{ _("Pour confier l'encaissement a quelqu'un, choisis comme responsable un membre du projet.") }}</p>
+  {% elif modifiable %}
+  <p class="hint">{{ _("Ajoute « Encaisser le reste de {0} » dans les taches de {1}, avec ses rappels. Elle se termine toute seule au dernier paiement.", groupe.name, responsable) }}</p>
+  <form method="post" action="/projets/{{ projet.id }}/budget/groupes/{{ groupe.id }}/tache" class="suspend-form">{{ csrf_input(request) }}
+    <input type="date" name="deadline" aria-label="{{ _("Echeance") }}">
+    <button class="btn btn-sm btn-primary" type="submit">{{ _("Creer la tache") }}</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if modifiable %}
+<div class="card">
+  <div class="card-head"><h2>{{ _("Modifier le groupe") }}</h2></div>
+  <form method="post" action="/projets/{{ projet.id }}/budget/groupes/{{ groupe.id }}">{{ csrf_input(request) }}
+    <div class="field">
+      <label for="g-nom">{{ _("Nom du groupe") }}</label>
+      <input type="text" id="g-nom" name="name" maxlength="80" required value="{{ groupe.name }}">
+    </div>
+    {% if proprio %}
+    <div class="row">
+      <div class="field">
+        <label for="g-resp">{{ _("Responsable (qui encaisse)") }}</label>
+        <select id="g-resp" name="responsable_id">
+          {% for m in membres %}<option value="{{ m.id }}" {{ 'selected' if groupe.responsable_id == m.id }}>{{ m.display_name }}</option>{% endfor %}
+          <option value="0" {{ 'selected' if not groupe.responsable_id }}>{{ _("Quelqu'un d'autre (nom ci-dessous)") }}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="g-resp-nom">{{ _("Nom du responsable, s'il n'a pas de compte") }}</label>
+        <input type="text" id="g-resp-nom" name="responsable_nom" maxlength="40" value="{{ groupe.responsable_nom }}">
+      </div>
+    </div>
+    {% endif %}
+    {% if projet.tarifs %}
+    <div class="quantites">
+      {% for tf in projet.tarifs %}
+      <div class="field">
+        <label for="g-q-{{ tf.id }}">{{ tf.name }} <span class="hint">{{ tf.prix | argent(dev) }}</span></label>
+        <input type="number" id="g-q-{{ tf.id }}" name="q_{{ tf.id }}" min="0" max="10000" inputmode="numeric" value="{{ ligne.quantites.get(tf.id, 0) }}">
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="field">
+      <label for="g-note">{{ _("Note (facultatif)") }}</label>
+      <textarea id="g-note" name="note" rows="2" maxlength="2000">{{ groupe.note }}</textarea>
+    </div>
+    <div class="actions"><button class="btn btn-primary btn-sm" type="submit">{{ _("Enregistrer") }}</button></div>
+  </form>
+  {% if proprio %}
+  <form method="post" action="/projets/{{ projet.id }}/budget/groupes/{{ groupe.id }}/supprimer" class="spaced"
+        data-confirm="{{ _("Supprimer ce groupe et ses paiements ?") }}">{{ csrf_input(request) }}
+    <button class="btn btn-sm btn-danger" type="submit">{{ _("Supprimer le groupe") }}</button>
+  </form>
+  {% endif %}
+</div>
+{% else %}
+<div class="card">
+  <div class="card-head"><h2>{{ _("Detail") }}</h2></div>
+  <table class="kv">
+    {% for tf in projet.tarifs %}
+    <tr><td>{{ tf.name }} &middot; {{ tf.prix | argent(dev) }}</td><td>{{ ligne.quantites.get(tf.id, 0) }}</td></tr>
+    {% endfor %}
+  </table>
+  {% if groupe.note %}<p class="hint spaced">{{ groupe.note }}</p>{% endif %}
+  <p class="hint spaced">{{ _("Seuls le proprietaire du projet et le responsable du groupe peuvent le modifier et y saisir des paiements.") }}</p>
+</div>
+{% endif %}
+{% endblock %}

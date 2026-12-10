@@ -1,0 +1,55 @@
+{
+  "name": "Taskflow",
+  "slug": "taskflow",
+  "categories": [
+    25
+  ],
+  "date_created": "2026-12-10",
+  "type": "ct",
+  "platforms": [
+    "pve"
+  ],
+  "updateable": true,
+  "privileged": false,
+  "interface_port": 8000,
+  "documentation": "https://github.com/THE-MRU-71/taskflow#readme",
+  "website": "https://github.com/THE-MRU-71/taskflow",
+  "repository": "https://github.com/THE-MRU-71/taskflow",
+  "architectures": [
+    "amd64"
+  ],
+  "logo": "https://cdn.jsdelivr.net/gh/THE-MRU-71/taskflow@main/app/static/icon-512.png",
+  "description": "Taskflow is a self-hosted, multi-account task manager. It learns how long your tasks really take, sends email reminders before deadlines, flags overloaded days and suggests what to move, and offers shared projects, a calendar feed (ICS) and a French/English interface.",
+  "install_methods": [
+    {
+      "type": "default",
+      "script": "ct/taskflow.sh",
+      "config_path": "/opt/taskflow/.env",
+      "resources": {
+        "cpu": 1,
+        "ram": 1024,
+        "hdd": 4,
+        "os": "Debian",
+        "version": "13"
+      }
+    }
+  ],
+  "default_credentials": {
+    "username": null,
+    "password": null
+  },
+  "notes": [
+    {
+      "text": "On first launch a setup page asks for the SMTP server and the administrator address (it can be skipped). Then create your account with that address: it becomes the admin account.",
+      "type": "warning"
+    },
+    {
+      "text": "Email settings can be changed later in Settings > About (admin account). Other settings live in /opt/taskflow/.env.",
+      "type": "info"
+    },
+    {
+      "text": "Behind HTTPS (reverse proxy, Cloudflare Tunnel), set BASE_URL to the public address and SECURE_COOKIES=true in /opt/taskflow/.env.",
+      "type": "info"
+    }
+  ]
+}

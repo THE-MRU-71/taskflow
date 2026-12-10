@@ -1,0 +1,2269 @@
+/* --- polices ---------------------------------------------------------
+   Hebergees ici plutot que chez Google Fonts : charger une police depuis
+   Google envoie l'adresse IP de chaque visiteur a Google, un sous-traitant
+   qu'il faudrait alors declarer sur /confidentialite. Jeu latin uniquement
+   (le francais sans accents de l'interface y tient largement). Licence :
+   fonts/LICENSE-OFL.txt. */
+@font-face {
+  font-family: "Bricolage Grotesque"; font-style: normal; font-display: swap;
+  font-weight: 200 800;
+  src: url(fonts/bricolage-grotesque-latin.woff2) format("woff2-variations"),
+       url(fonts/bricolage-grotesque-latin.woff2) format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans"; font-style: normal; font-display: swap; font-weight: 400;
+  src: url(fonts/ibm-plex-sans-latin-400.woff2) format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans"; font-style: normal; font-display: swap; font-weight: 500;
+  src: url(fonts/ibm-plex-sans-latin-500.woff2) format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans"; font-style: normal; font-display: swap; font-weight: 600;
+  src: url(fonts/ibm-plex-sans-latin-600.woff2) format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono"; font-style: normal; font-display: swap; font-weight: 400;
+  src: url(fonts/ibm-plex-mono-latin-400.woff2) format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono"; font-style: normal; font-display: swap; font-weight: 500;
+  src: url(fonts/ibm-plex-mono-latin-500.woff2) format("woff2");
+}
+
+:root {
+  --paper:   #EAEEF2;
+  --surface: #FFFFFF;
+  --ink:     #17212B;
+  --muted:   #5E6B78;
+  --rule:    #CDD6DE;
+  --accent:  #2F6F62;
+  --alert:   #B4472F;
+  --warn:    #B58023;
+  /* Fond legerement casse, pour les zones « en retrait » : jours hors mois
+     du calendrier, fonds de schema. */
+  --surface-alt: #F5F7F9;
+  /* Texte pose sur la couleur d'accent. Reste clair meme si l'accent change :
+     les teintes proposees sont toutes assez sombres pour le supporter. */
+  --on-accent: #FFFFFF;
+
+  --r: 6px;
+  --gap: 20px;
+  --shadow: 0 1px 2px rgba(23,33,43,.06), 0 6px 18px rgba(23,33,43,.05);
+
+  color-scheme: light;
+}
+
+/* --- theme sombre ------------------------------------------------------
+   Une seule redefinition de variables : toute la feuille passe au sombre
+   sans qu'aucune regle de mise en page ne bouge. C'est ce que paie la
+   discipline d'avoir evite les couleurs en dur.
+
+   Trois declarations, dans cet ordre : « auto » suit le systeme, et les deux
+   choix explicites le contredisent. Le selecteur :not() evite qu'un
+   utilisateur ayant choisi « clair » se retrouve en sombre parce que son
+   systeme l'est. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="clair"]) {
+    --paper:   #121A20;
+    --surface: #1A242C;
+    --ink:     #E6ECF1;
+    --muted:   #9DAAB6;
+    --rule:    #2C3A45;
+    --surface-alt: #162027;
+    --shadow: 0 1px 2px rgba(0,0,0,.34), 0 6px 18px rgba(0,0,0,.28);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="sombre"] {
+  --paper:   #121A20;
+  --surface: #1A242C;
+  --ink:     #E6ECF1;
+  --muted:   #9DAAB6;
+  --rule:    #2C3A45;
+  --surface-alt: #162027;
+  --shadow: 0 1px 2px rgba(0,0,0,.34), 0 6px 18px rgba(0,0,0,.28);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  font-family: "Bricolage Grotesque", "IBM Plex Sans", sans-serif;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  margin: 0;
+}
+h1 { font-size: 30px; }
+h2 { font-size: 19px; }
+h3 { font-size: 15px; }
+
+a { color: inherit; }
+
+/* --- durees et chiffres : toujours en mono, c'est de la donnee --- */
+.num, .dur {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+/* ---------------------------------------------------- barre de navigation */
+.topbar {
+  display: flex; align-items: center; gap: 24px;
+  padding: 0 24px; height: 60px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+  position: sticky; top: 0; z-index: 20;
+  flex-wrap: wrap;
+}
+.brand {
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-weight: 700; font-size: 19px; text-decoration: none;
+  letter-spacing: -.03em;
+}
+.brand::before {
+  content: ""; display: inline-block;
+  width: 9px; height: 9px; margin-right: 8px;
+  background: var(--accent); border-radius: 2px;
+}
+.topbar nav { display: flex; gap: 4px; flex: 1; flex-wrap: nowrap; min-width: 0; }
+.topbar nav a {
+  text-decoration: none; color: var(--muted); white-space: nowrap;
+  padding: 6px 10px; border-radius: var(--r); font-size: 14px;
+}
+.topbar nav a:hover { background: var(--paper); color: var(--ink); }
+.topbar nav a.on { color: var(--ink); font-weight: 600; background: var(--paper); }
+
+/* --- onglet de regroupement (Atelier) ---------------------------------- */
+.navgroup { position: relative; }
+
+/* `display: block` fait tomber le marqueur natif : par defaut un summary est
+   en display: list-item, et c'est de la que vient le triangle. Les deux
+   lignes suivantes couvrent les moteurs qui l'affichent autrement. */
+.navgroup > summary {
+  display: block; list-style: none; cursor: pointer;
+  color: var(--muted); padding: 6px 10px;
+  border-radius: var(--r); font-size: 14px;
+  user-select: none;
+}
+.navgroup > summary::-webkit-details-marker { display: none; }
+.navgroup > summary::marker { content: ""; }
+
+/* Notre propre chevron, qui se retourne a l'ouverture. */
+.navgroup > summary::after { content: " \25BE"; font-size: 10px; }
+.navgroup[open] > summary::after { content: " \25B4"; }
+.navgroup > summary:hover { background: var(--paper); color: var(--ink); }
+.navgroup.on > summary { color: var(--ink); font-weight: 600; background: var(--paper); }
+
+/* Le repli doit etre explicite. Le navigateur masque bien le contenu d'un
+   details ferme, mais poser un `display` sur cet enfant passe devant cette
+   regle et le revele en permanence -- c'est ce qui faisait s'afficher les
+   quatre entrees en clair sous la barre. On declare donc les deux etats
+   nous-memes plutot que de dependre de la feuille du navigateur. */
+.navgroup:not([open]) > .navmenu { display: none; }
+
+/* Panneau a deux colonnes. Chaque entree porte son libelle et une ligne qui
+   dit a quoi sert la page : quatre mots seuls (« Gammes », « Stock ») ne
+   disent rien a quelqu'un qui ouvre le menu pour la premiere fois. */
+.navmenu {
+  /* Ancre sur le bord droit de l'onglet : « Atelier » est en fin de barre,
+     un panneau de 554 px ouvert vers la droite sortirait de l'ecran des que
+     la fenetre descend sous 1200 px. */
+  position: absolute; top: calc(100% + 8px); right: 0; left: auto; z-index: 40;
+  gap: 4px 26px;
+  /* Largeurs fixes et non `minmax(0, ...)` : dans un conteneur en
+     positionnement absolu, la borne basse a zero laisse les deux colonnes
+     s'ecraser l'une sur l'autre. */
+  grid-template-columns: 244px 244px;
+  padding: 18px 20px;
+  max-width: calc(100vw - 32px);
+  background: var(--surface);
+  border: 1px solid var(--rule); border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.navgroup[open] > .navmenu { display: grid; }
+
+.navcol { display: flex; flex-direction: column; gap: 2px; }
+.navcol-title {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--muted); padding: 0 8px 8px;
+}
+
+/* On repart de zero sur ces liens : la regle generale `.topbar nav a` leur
+   impose une pastille compacte, alors qu'ici ce sont des lignes hautes. */
+.navmenu .navitem {
+  display: flex; align-items: flex-start; gap: 11px;
+  padding: 9px 8px; border-radius: 8px;
+  text-decoration: none; color: var(--ink); font-size: 14px;
+  white-space: normal;
+}
+.navmenu .navitem:hover { background: var(--paper); }
+.navmenu .navitem.on { background: var(--paper); }
+.navmenu .navitem.on strong { color: var(--accent); }
+
+.navicon {
+  flex: 0 0 auto; width: 32px; height: 32px;
+  display: grid; place-items: center;
+  border: 1px solid var(--rule); border-radius: 8px;
+  color: var(--muted);
+}
+.navicon svg { width: 17px; height: 17px; display: block; }
+.navmenu .navitem:hover .navicon,
+.navmenu .navitem.on .navicon { color: var(--accent); border-color: var(--accent); }
+
+.navtext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.navtext strong { font-weight: 600; font-size: 14px; line-height: 1.25; }
+.navtext > span { color: var(--muted); font-size: 12px; line-height: 1.35; }
+
+.topbar-end { display: flex; gap: 8px; align-items: center; }
+.live-stamp {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px; color: var(--muted); white-space: nowrap;
+}
+
+/* ---------------------------------------------------- mise en page */
+.wrap { max-width: 1120px; margin: 0 auto; padding: 28px 24px 80px; }
+.narrow { max-width: 720px; margin: 0 auto; padding: 28px 24px 80px; }
+.page-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  gap: 16px; margin-bottom: 22px; flex-wrap: wrap;
+}
+.page-head p { color: var(--muted); margin: 4px 0 0; font-size: 14px; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  padding: 18px;
+  box-shadow: var(--shadow);
+}
+.card + .card { margin-top: var(--gap); }
+.card-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin-bottom: 14px; gap: 12px;
+}
+.grid-2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: var(--gap); align-items: start; }
+
+.eyebrow {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px; text-transform: uppercase; letter-spacing: .12em;
+  color: var(--muted);
+}
+
+/* ---------------------------------------------------- indicateurs */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: var(--gap); }
+.stat {
+  background: var(--surface); border: 1px solid var(--rule);
+  border-radius: var(--r); padding: 14px 16px;
+}
+.stat .value {
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 28px; font-weight: 700; line-height: 1.1; letter-spacing: -.03em;
+}
+.stat .label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.stat.danger .value { color: var(--alert); }
+
+/* ------------------- SIGNATURE : la barre de saturation journaliere ------- */
+.load { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.load-day {
+  text-align: center; display: block; text-decoration: none; color: inherit;
+  border-radius: var(--r); padding: 4px 2px; transition: background .15s ease;
+}
+/* seules les journees qui portent une tache sont cliquables */
+a.load-day:hover { background: var(--paper); }
+a.load-day:hover .load-track { border-color: var(--ink); }
+.load-day.empty-day { cursor: default; }
+.load-day .who {
+  font-size: 11px; color: var(--muted); margin-top: 2px; min-height: 14px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+a.load-day:hover .who { color: var(--ink); }
+.load-day .d { font-size: 11px; color: var(--muted); font-family: "IBM Plex Mono", monospace; }
+.load-track {
+  height: 64px; margin: 6px 0 4px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  position: relative; overflow: hidden;
+  display: flex; align-items: flex-end;
+}
+.load-fill { width: 100%; background: var(--accent); transition: height .3s ease; }
+.load-day.over .load-fill {
+  background: repeating-linear-gradient(
+    45deg, var(--alert), var(--alert) 4px,
+    color-mix(in srgb, var(--alert) 78%, white) 4px,
+    color-mix(in srgb, var(--alert) 78%, white) 8px);
+}
+.load-day.today .load-track { border-color: var(--ink); border-width: 2px; }
+.load-day .m { font-size: 11px; color: var(--muted); font-family: "IBM Plex Mono", monospace; }
+
+/* ---------------------------------------------------- listes de taches */
+.tasklist { list-style: none; margin: 0; padding: 0; }
+.tasklist li {
+  display: flex; align-items: center; gap: 12px;
+  padding: 11px 0; border-bottom: 1px solid var(--rule);
+}
+.tasklist li:last-child { border-bottom: 0; }
+.tasklist .title { flex: 1; min-width: 0; }
+.tasklist .title a { text-decoration: none; font-weight: 500; }
+.tasklist .title a:hover { text-decoration: underline; }
+.tasklist .meta { font-size: 12px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+.tasklist .done .title a { text-decoration: line-through; color: var(--muted); }
+
+.swatch { width: 9px; height: 9px; border-radius: 2px; display: inline-block; flex: none; }
+.late { color: var(--alert); font-weight: 500; }
+.soon { color: var(--warn); font-weight: 500; }
+
+/* ---------------------------------------------------- formulaires */
+label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 5px; }
+.hint { font-size: 12px; color: var(--muted); margin-top: 5px; }
+input[type=text], input[type=email], input[type=password], input[type=number],
+input[type=datetime-local], input[type=date], select, textarea {
+  width: 100%; padding: 9px 11px;
+  border: 1px solid var(--rule); border-radius: var(--r);
+  background: var(--surface); color: var(--ink);
+  font-family: inherit; font-size: 14px;
+}
+input[type=number] { font-family: "IBM Plex Mono", monospace; }
+textarea { min-height: 90px; resize: vertical; }
+input:focus, select:focus, textarea:focus {
+  outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent);
+}
+.field { margin-bottom: 16px; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+.btn {
+  display: inline-block; padding: 8px 14px;
+  border: 1px solid var(--rule); border-radius: var(--r);
+  background: var(--surface); color: var(--ink);
+  font-family: inherit; font-size: 14px; font-weight: 500;
+  cursor: pointer; text-decoration: none; line-height: 1.4;
+}
+.btn:hover { background: var(--paper); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* Eclaircissement calcule plutot qu'une teinte figee : la couleur d'accent
+   est choisie par l'utilisateur, un survol code en dur jurerait avec elle. */
+.btn-primary:hover { filter: brightness(1.12); }
+.btn-ghost { border-color: transparent; background: transparent; color: var(--muted); }
+.btn-danger { color: var(--alert); border-color: var(--rule); }
+.btn-sm { padding: 4px 9px; font-size: 12px; }
+.actions { display: flex; gap: 10px; align-items: center; margin-top: 22px; }
+form.inline { display: inline-flex; gap: 6px; align-items: center; margin: 0; }
+form.inline input[type=number] { width: 68px; padding: 4px 7px; font-size: 12px; }
+
+/* ---------------------------------------------------- messages */
+.notice {
+  border-left: 3px solid var(--accent); background: var(--surface);
+  border-radius: 0 var(--r) var(--r) 0;
+  padding: 11px 14px; font-size: 13px; margin-bottom: 18px;
+  border-top: 1px solid var(--rule); border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.notice.error { border-left-color: var(--alert); }
+/* `.empty` sert a deux choses : un simple paragraphe « rien a afficher », et
+   une carte entiere d'etat vide. Son « padding: 14px 0 » ecrasait alors le
+   rembourrage lateral de `.card`, et le texte venait toucher la bordure --
+   c'est ce qu'on voyait sur la page Activites. */
+.empty { color: var(--muted); font-size: 14px; padding: 14px 0; }
+.card.empty { padding: 18px; }
+.card.empty p { margin: 0; }
+.card.empty p + p { margin-top: 10px; }
+/* Au-dela de ~70 caracteres par ligne, l'oeil perd la ligne suivante. Sur un
+   ecran large, ce paragraphe d'explication s'etalait sur toute la carte. */
+.card.empty .hint { max-width: 62ch; }
+
+/* ---------------------------------------------------- filtres */
+.filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+.chip {
+  padding: 5px 11px; border: 1px solid var(--rule); border-radius: 100px;
+  background: var(--surface); font-size: 13px; text-decoration: none; color: var(--muted);
+}
+.chip.on { background: var(--ink); border-color: var(--ink); color: var(--surface); }  /* texte = fond de carte : lisible en clair ET en sombre */
+
+/* ---------------------------------------------------- calendrier */
+.cal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.cal { width: 100%; border-collapse: collapse; table-layout: fixed; background: var(--surface); }
+.cal th {
+  font-family: "IBM Plex Mono", monospace; font-size: 11px; font-weight: 400;
+  text-transform: uppercase; letter-spacing: .1em; color: var(--muted);
+  padding: 8px 0; border: 1px solid var(--rule); background: var(--paper);
+}
+.cal td {
+  border: 1px solid var(--rule); vertical-align: top;
+  height: 118px; padding: 0; position: relative;
+}
+.cal td.out { background: var(--surface-alt); }
+.cal td.today { box-shadow: inset 0 0 0 2px var(--ink); }
+.cal .daynum {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 5px 7px 3px; font-family: "IBM Plex Mono", monospace; font-size: 12px;
+}
+.cal td.out .daynum { color: var(--muted); }
+.cal .add {
+  opacity: 0; text-decoration: none; color: var(--muted);
+  font-size: 15px; line-height: 1; padding: 0 3px;
+}
+.cal td:hover .add, .cal .add:focus { opacity: 1; }
+.cal .ev {
+  display: block; text-decoration: none;
+  font-size: 12px; padding: 2px 7px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-left: 3px solid var(--rule); margin-bottom: 2px;
+}
+.cal .ev:hover { background: var(--paper); }
+.cal .ev.done { color: var(--muted); text-decoration: line-through; }
+.cal .more { font-size: 11px; color: var(--muted); padding: 0 7px; }
+.cal .daybar { position: absolute; bottom: 0; left: 0; height: 3px; background: var(--accent); }
+.cal .daybar.over { background: var(--alert); }
+
+/* ---------------------------------------------------- connexion */
+.auth { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.auth-card { width: 100%; max-width: 380px; }
+.auth-card h1 { margin-bottom: 4px; }
+.auth-card .sub { color: var(--muted); font-size: 14px; margin: 0 0 22px; }
+.auth-card .btn { width: 100%; text-align: center; }
+.auth-alt { text-align: center; font-size: 13px; color: var(--muted); margin-top: 16px; }
+
+/* ---------------------------------------------------- repartition */
+.bars { list-style: none; margin: 0; padding: 0; }
+.bars li { margin-bottom: 11px; }
+.bars .top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; gap: 10px; }
+.bars .track { height: 7px; background: var(--paper); border-radius: 100px; overflow: hidden; }
+.bars .fill { height: 100%; border-radius: 100px; }
+
+/* ---------------------------------------------------- recherche */
+.topsearch { margin: 0; flex: none; }
+.topsearch input[type=text] {
+  width: 180px; padding: 6px 11px; font-size: 13px;
+  background: var(--paper); border-color: transparent;
+}
+.topsearch input[type=text]:focus { background: var(--surface); width: 240px; }
+.searchpage { display: flex; gap: 8px; margin-bottom: 20px; }
+.searchpage input[type=text] { flex: 1; }
+
+/* ---------------------------------------------------- pagination */
+.pager {
+  display: flex; align-items: center; justify-content: center;
+  gap: 14px; margin-top: 18px;
+}
+.pager-pos {
+  font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------- stock */
+.stocklist { list-style: none; margin: 0; padding: 0; }
+.stocklist li {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 0; border-bottom: 1px solid var(--rule);
+}
+.stocklist li:last-child { border-bottom: 0; }
+.stocklist li.archived { opacity: .5; }
+/* Le liseré remplace une couleur de fond : il signale sans crier, et reste
+   lisible pour qui distingue mal le rouge du vert. */
+.stocklist li.low { box-shadow: inset 3px 0 0 var(--warn); padding-left: 10px; }
+.stock-main { flex: 1; min-width: 0; }
+.stock-main .meta {
+  font-size: 12px; color: var(--muted);
+  display: flex; gap: 10px; flex-wrap: wrap; margin-top: 2px;
+}
+.stock-qty {
+  font-family: "IBM Plex Mono", monospace; font-variant-numeric: tabular-nums;
+  font-size: 17px; font-weight: 500; white-space: nowrap; text-align: right;
+}
+.stock-qty small { font-size: 11px; color: var(--muted); font-weight: 400; }
+
+/* --- saisie d'une consommation, sur une tache ou une commande --- */
+.material-use {
+  display: grid; grid-template-columns: 2fr 1fr 1.5fr; gap: 10px;
+  align-items: end; margin-top: 12px;
+  padding-top: 14px; border-top: 1px solid var(--rule);
+}
+.material-use .field { margin: 0; }
+.material-use-actions { grid-column: 1 / -1; }
+
+/* Le formulaire client tient dans une colonne etroite, mais la page reste
+   en pleine largeur : sans quoi la barre du haut se decalerait. */
+.narrow-inner { max-width: 620px; }
+
+.weekdays { display: flex; gap: 6px; flex-wrap: wrap; }
+.weekday {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 8px 10px; border: 1px solid var(--rule); border-radius: var(--r);
+  cursor: pointer; font-size: 12px; min-width: 46px;
+}
+.weekday:has(input:checked) { border-color: var(--accent); color: var(--accent); }
+
+/* ---------------------------------------------------- planning */
+.simulate { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+.simulate .field { margin: 0; }
+
+.movelist { list-style: none; margin: 14px 0 0; padding: 0; }
+.movelist li {
+  display: flex; align-items: center; gap: 14px;
+  padding: 13px 0; border-bottom: 1px solid var(--rule);
+}
+.movelist li:last-child { border-bottom: 0; }
+/* Liseré ambre plutot que fond rouge : la proposition reste applicable, elle
+   demande juste un arbitrage. Un fond alarmant ferait croire a une erreur. */
+.movelist li.risky { box-shadow: inset 3px 0 0 var(--warn); padding-left: 11px; }
+.move-main { flex: 1; min-width: 0; }
+.move-main .meta {
+  display: flex; gap: 10px; flex-wrap: wrap;
+  font-size: 12px; color: var(--muted); margin-top: 2px;
+}
+.move-why { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.move-warn {
+  display: block; font-size: 12px; color: var(--warn);
+  margin-top: 5px; line-height: 1.45;
+}
+.move-dates {
+  display: flex; align-items: center; gap: 8px; white-space: nowrap;
+  font-family: "IBM Plex Mono", monospace; font-size: 12px;
+}
+.move-from { color: var(--muted); text-decoration: line-through; }
+.move-arrow { color: var(--muted); }
+.move-to { font-weight: 600; }
+
+.planlist { list-style: none; margin: 0; padding: 0; }
+.planlist li {
+  display: grid; grid-template-columns: 172px 1fr 108px; gap: 12px;
+  align-items: center; padding: 7px 0;
+}
+.planlist li.off { opacity: .45; }
+.plan-date { font-size: 13px; }
+.plan-bar { height: 8px; background: var(--paper); border-radius: 4px; overflow: hidden; }
+.plan-fill { height: 100%; background: var(--accent); border-radius: 4px; }
+.plan-fill.over { background: var(--alert); }
+.plan-num {
+  font-family: "IBM Plex Mono", monospace; font-size: 12px;
+  color: var(--muted); text-align: right; font-variant-numeric: tabular-nums;
+}
+.plan-tasks {
+  grid-column: 2 / -1; font-size: 12px; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ---------------------------------------------------- mode atelier */
+/* Tout est surdimensionne : cet ecran se lit a bout de bras et se manipule
+   avec une seule main, souvent sale. Rien ici ne descend sous 56 px de
+   hauteur touchable, contre 44 ailleurs. */
+.workshop { max-width: 1000px; margin: 0 auto; }
+.ws-head {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 16px; margin-bottom: 22px;
+}
+.ws-head h1 { font-size: 40px; margin: 0; }
+.ws-sub { color: var(--muted); font-size: 16px; margin: 4px 0 0; }
+.ws-exit { font-size: 15px; padding: 12px 18px; }
+
+.ws-delivery {
+  background: var(--accent); color: var(--on-accent);
+  border-radius: var(--r); padding: 16px 20px; margin-bottom: 22px;
+}
+.ws-delivery-line {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 6px 0;
+}
+.ws-time {
+  font-family: "IBM Plex Mono", monospace; font-size: 26px; font-weight: 600;
+}
+.ws-delivery-main { flex: 1; min-width: 200px; font-size: 17px; }
+.ws-delivery-main span { display: block; font-size: 14px; opacity: .85; }
+.ws-delivery .btn { background: rgba(255,255,255,.16); color: #fff; border-color: transparent; }
+
+.ws-section {
+  font-size: 15px; text-transform: uppercase; letter-spacing: .1em;
+  color: var(--muted); margin: 26px 0 12px;
+}
+.ws-section.late { color: var(--alert); }
+
+.ws-card {
+  background: var(--surface); border: 1px solid var(--rule);
+  border-radius: var(--r); padding: 20px; margin-bottom: 14px;
+}
+.ws-card.late { box-shadow: inset 4px 0 0 var(--alert); }
+.ws-card-head { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.ws-title { flex: 1; min-width: 200px; }
+.ws-title a { font-size: 26px; font-weight: 600; line-height: 1.2; }
+.ws-meta {
+  display: flex; gap: 12px; flex-wrap: wrap;
+  font-size: 15px; color: var(--muted); margin-top: 7px;
+}
+.ws-btn { font-size: 17px; padding: 16px 28px; min-height: 56px; }
+
+.ws-steps { margin-top: 18px; display: flex; flex-direction: column; gap: 2px; }
+.ws-step { margin: 0; }
+.ws-check {
+  display: flex; align-items: center; gap: 14px;
+  padding: 13px 12px; border-radius: var(--r); cursor: pointer;
+  font-size: 19px; min-height: 56px;
+}
+.ws-check:hover { background: var(--paper); }
+.ws-check input { width: 26px; height: 26px; flex: none; }
+.ws-check.done span { text-decoration: line-through; color: var(--muted); }
+
+.ws-progress {
+  height: 6px; background: var(--paper);
+  border-radius: 3px; overflow: hidden; margin-top: 12px;
+}
+.ws-progress-fill { height: 100%; background: var(--accent); }
+
+.ws-done { margin-top: 18px; }
+.ws-btn-done {
+  width: 100%; font-size: 17px; padding: 16px; min-height: 56px;
+  border-color: var(--accent); color: var(--accent);
+}
+.ws-empty { text-align: center; padding: 70px 20px; }
+.ws-empty p:first-child { font-size: 26px; color: var(--muted); }
+
+/* ---------------------------------------------------- plan de coupe */
+.sheet { margin-top: 18px; }
+/* Pas de fond sur le SVG lui-meme : le viewBox ne remplit pas toujours le
+   cadre, et un fond y dessinerait des bandes grises de part et d'autre du
+   panneau. Le fond, c'est le rectangle du panneau. */
+.cutmap { width: 100%; height: auto; max-height: 420px; margin-top: 6px; }
+.cut-sheet { fill: var(--surface-alt); stroke: var(--rule); stroke-width: 4; }
+/* Vert translucide : on doit voir la trame du panneau derriere, sinon on
+   perd la lecture des chutes, qui est la moitie de l'interet du plan. */
+.cut-piece {
+  fill: rgba(47,111,98,.16); stroke: var(--accent); stroke-width: 4;
+}
+/* Le fil impose se distingue par une hachure de bord, pas par une couleur :
+   la couleur seule ne se voit pas sur un plan imprime en noir et blanc. */
+.cut-piece.locked { stroke: var(--warn); stroke-dasharray: 26 14; }
+.cut-label { font-size: 46px; fill: var(--ink); font-weight: 600; }
+.cut-dim { font-size: 36px; fill: var(--muted); }
+
+/* ---------------------------------------------------- barre, ordinateur etroit
+   La barre fait 60 px de haut, fixes. Entre 701 et 1360 px, les libelles
+   francais ne tenaient plus : le menu passait sur une deuxieme ligne, cachee
+   sous le contenu (« Reglages » devenait inatteignable a 1280 px). La barre
+   se resserre par paliers au lieu de passer a la ligne. */
+@media (min-width: 701px) and (max-width: 1360px) {
+  .topbar { gap: 14px; padding: 0 16px; flex-wrap: nowrap; }
+  .topbar-end .live-stamp { display: none; }
+  .topsearch input[type=text] { width: 140px; }
+  .topsearch input[type=text]:focus { width: 180px; }
+}
+@media (min-width: 701px) and (max-width: 1180px) {
+  /* libelles courts, ceux des onglets du telephone */
+  .topbar nav a { font-size: 0; padding: 6px 8px; }
+  .topbar nav a::after { content: attr(data-court); font-size: 14px; }
+  .topbar-end .btn-primary { font-size: 0; width: 36px; height: 36px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center; }
+  .topbar-end .btn-primary::after { content: "+"; font-size: 22px; line-height: 1; }
+}
+@media (min-width: 701px) and (max-width: 900px) {
+  /* la langue se change aussi dans les reglages */
+  .topbar-end .langswitch { display: none; }
+  .topbar { gap: 10px; }
+  .topbar nav a { padding: 6px 6px; }
+  .topsearch input[type=text] { width: 110px; }
+}
+
+/* ---------------------------------------------------- responsive */
+@media (max-width: 900px) {
+  .grid-2 { grid-template-columns: 1fr; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* =======================================================================
+   TELEPHONE  (<= 700px)
+
+   Trois partis pris, tous dictes par l'usage a l'atelier : une seule main
+   libre, l'ecran a bout de bras, et souvent de la sciure sur les doigts.
+
+   1. La navigation descend en bas de l'ecran. C'est la zone que le pouce
+      atteint sans changer de prise ; le haut de l'ecran ne l'est pas.
+   2. Les tableaux deviennent des listes. Sept colonnes de calendrier sur
+      380 px ne se lisent pas, quel que soit le soin apporte.
+   3. Rien ne descend sous 44 px de hauteur touchable, et aucun champ de
+      saisie sous 16 px de police -- en dessous, iOS zoome tout seul a
+      chaque clic dans un champ et ne dezoome jamais.
+
+   Tout est enferme dans cette requete : l'affichage sur ordinateur ne
+   change pas d'un pixel.
+   ======================================================================= */
+@media (max-width: 700px) {
+
+  /* --- barre du haut : identite + chrono seulement --------------------- */
+  .topbar {
+    height: auto; padding: 8px 14px; gap: 8px;
+    flex-wrap: nowrap; justify-content: space-between;
+  }
+  .brand { font-size: 17px; }
+
+  /* La navigation quitte le flux et se pose en bas, en onglets egaux. */
+  .topbar nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+    display: flex; gap: 0; flex-wrap: nowrap;
+    background: var(--surface);
+    border-top: 1px solid var(--rule);
+    padding: 4px 2px;
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+    box-shadow: 0 -2px 12px rgba(23,33,43,.07);
+  }
+  .topbar nav a {
+    flex: 1; text-align: center;
+    min-height: 44px; display: flex; align-items: center; justify-content: center;
+    padding: 4px 2px; line-height: 1.15;
+    border-radius: var(--r);
+    /* On masque le libelle long et on affiche le court a la place. */
+    font-size: 0;
+  }
+  .topbar nav a::after { content: attr(data-court); font-size: 10.5px; }
+  .topbar nav a.on { background: var(--paper); }
+
+  /* L'onglet de regroupement suit exactement la meme regle que les autres :
+     meme surface touchable, meme substitution de libelle. */
+  /* `static` et non `relative` : le menu doit s'ancrer sur la barre entiere
+     (elle-meme fixe, donc bloc de reference) et non sur l'onglet, large de
+     38 px. C'est ce qui lui permet de prendre toute la largeur. */
+  .navgroup { flex: 1; display: flex; position: static; }
+  .navgroup > summary {
+    flex: 1; text-align: center;
+    min-height: 44px; display: flex; align-items: center; justify-content: center;
+    padding: 4px 2px; font-size: 0; border-radius: var(--r);
+  }
+  .navgroup > summary::after {
+    content: attr(data-court) " \25BE"; font-size: 10.5px;
+  }
+  /* La regle du chevron retourne (plus specifique) effacerait le libelle
+     court : l'onglet ouvert n'afficherait qu'un triangle. On la redonne
+     ici avec le libelle. */
+  .navgroup[open] > summary::after { content: attr(data-court) " \25B4"; }
+  .navgroup.on > summary { background: var(--paper); }
+
+  /* Le menu remonte au-dessus de la barre : vers le bas il sortirait de
+     l'ecran. Pleine largeur, entrees a 48 px -- c'est un menu qu'on touche
+     avec le pouce, pas avec un curseur. */
+  .navgroup[open] > .navmenu {
+    position: absolute; left: 8px; right: 8px; bottom: 100%; top: auto;
+    margin-bottom: 8px; max-width: none;
+    grid-template-columns: 1fr; gap: 10px;
+    padding: 14px;
+    /* Le panneau ne doit jamais depasser l'ecran : au-dela, il defile. */
+    max-height: 70vh; overflow-y: auto;
+  }
+  /* La regle mobile passe `.topbar nav a` en font-size: 0 pour substituer le
+     libelle court. Les entrees du menu, elles, gardent leur texte. */
+  .navmenu .navitem {
+    font-size: 15px; min-height: 52px; align-items: center;
+    padding: 8px 10px;
+    /* Les onglets du bas sont centres ; ces lignes-la ne le sont pas, sinon
+       les quatre libelles ne s'alignent plus entre eux. */
+    text-align: left;
+  }
+  .navmenu .navitem::after { content: none; }
+  .navtext strong { font-size: 15px; }
+  .navtext > span { font-size: 12.5px; }
+  .navcol-title { padding: 0 4px 4px; }
+
+  /* Le champ de recherche prend la place laissee libre dans la barre. */
+  .topsearch { flex: 1; min-width: 0; }
+  .topsearch input[type=text],
+  .topsearch input[type=text]:focus { width: 100%; font-size: 16px; }
+
+  /* « Quitter » et l'horodatage ne meritent pas de place au telephone :
+     la deconnexion se fait depuis les reglages. */
+  .topbar-end .live-stamp,
+  .topbar-end form[action="/logout"] { display: none; }
+
+  /* Le bouton d'ajout devient flottant, au-dessus des onglets. */
+  .topbar-end .btn-primary {
+    position: fixed; right: 16px; bottom: 68px; z-index: 29;
+    width: 56px; height: 56px; padding: 0;
+    border-radius: 50%; font-size: 0;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 14px rgba(23,33,43,.22);
+  }
+  .topbar-end .btn-primary::after {
+    content: "+"; font-size: 30px; font-weight: 400; line-height: 1;
+  }
+
+  /* Le chronometre reste visible : c'est l'element qu'on surveille. */
+  .timer-label { max-width: 90px; }
+
+  /* --- respiration generale ------------------------------------------- */
+  /* 76 px en bas : la hauteur des onglets fixes, sinon la derniere ligne
+     de chaque page passe dessous et devient inatteignable. */
+  .wrap, .narrow { padding: 16px 14px 76px; }
+  h1 { font-size: 24px; }
+  .page-head { margin-bottom: 16px; }
+  .card { padding: 14px; }
+  .row, .fieldrow, .manual-entry { grid-template-columns: 1fr; }
+  .fieldrow textarea, .fieldrow-actions,
+  .manual-entry-actions { grid-column: auto; }
+  .stats { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .stat { padding: 11px 12px; }
+  .stat .value { font-size: 23px; }
+
+  /* --- saisie : 16 px partout, sinon iOS zoome ------------------------- */
+  input[type=text], input[type=email], input[type=password], input[type=number],
+  input[type=datetime-local], input[type=date], input[type=time],
+  select, textarea { font-size: 16px; padding: 11px 12px; }
+  .btn { padding: 10px 14px; min-height: 40px; }
+  .btn-sm { padding: 7px 11px; font-size: 13px; min-height: 34px; }
+  .actions { flex-wrap: wrap; }
+  .actions .btn { flex: 1; text-align: center; }
+
+  /* --- listes de taches : des fiches, pas des lignes ------------------- */
+  /* La ligne unique force le titre a se comprimer entre le bouton et la
+     duree. En pile, chaque element garde sa largeur. */
+  .tasklist li, .orderlist li, .entrylist li, .steplist li {
+    flex-wrap: wrap; gap: 8px; padding: 13px 0;
+  }
+  .tasklist .title, .order-main, .entry-note, .step-label {
+    flex: 1 1 100%; order: 1;
+  }
+  .tasklist li > form.inline, .tasklist li > .dur { order: 2; }
+  .tasklist li > .dur { margin-left: auto; }
+  form.inline { flex-wrap: wrap; }
+  form.inline select { flex: 1; min-width: 120px; font-size: 16px; padding: 8px 10px; }
+
+  /* --- calendrier : une journee par bloc ------------------------------- */
+  /* Sept colonnes sur 380 px donneraient 50 px par jour : le nom d'une
+     tache n'y tient pas. On garde donc uniquement les journees qui portent
+     quelque chose, en liste verticale. */
+  .cal thead { display: none; }
+  .cal, .cal tbody, .cal tr, .cal td { display: block; width: 100%; }
+  .cal tr { margin: 0; }
+  .cal td {
+    height: auto; min-height: 0; margin-bottom: 8px;
+    border-radius: var(--r); padding-bottom: 8px;
+  }
+  .cal td.out { display: none; }
+  /* :has() permet de masquer une case vide sans toucher au gabarit. Un
+     navigateur qui ne le connait pas affichera simplement tous les jours. */
+  .cal td:not(:has(.ev)):not(.today) { display: none; }
+  .cal .daynum { padding: 8px 10px 4px; font-size: 14px; }
+  .cal .daynum::before {
+    content: attr(data-day); color: var(--muted);
+    font-size: 11px; text-transform: uppercase; letter-spacing: .08em;
+    margin-right: 6px;
+  }
+  .cal .ev { font-size: 14px; padding: 7px 10px; white-space: normal; }
+  .cal .add { opacity: 1; padding: 0 8px; font-size: 20px; }
+
+  /* --- barre de charge : 7 jours restent lisibles en colonne ----------- */
+  .load { grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .load-track { height: 40px; }
+  .load-day .who { display: none; }
+
+  /* --- l'atelier est un mode plein cadre ------------------------------- */
+  /* On y entre volontairement et on en sort par un bouton explicite. Garder
+     les onglets et le bouton d'ajout reviendrait a proposer, sur une tablette
+     accrochee au mur, exactement ce qu'on ne fait jamais en travaillant. */
+  body:has(.workshop) .topbar nav,
+  body:has(.workshop) .topbar-end .btn-primary,
+  body:has(.workshop) .topsearch { display: none; }
+  body:has(.workshop) .wrap { padding-bottom: 24px; }
+
+  /* --- planning -------------------------------------------------------- */
+  .simulate { grid-template-columns: 1fr; }
+  .movelist li { flex-wrap: wrap; gap: 8px; }
+  .move-main { flex: 1 1 100%; }
+  .planlist li { grid-template-columns: 96px 1fr 84px; gap: 8px; }
+  .plan-date, .plan-num { font-size: 11px; }
+
+  /* --- atelier : deja dimensionne pour le tactile, on resserre juste --- */
+  .ws-head h1 { font-size: 30px; }
+  .ws-card { padding: 15px; }
+  .ws-title a { font-size: 21px; }
+  .ws-btn { width: 100%; }
+  .ws-time { font-size: 21px; }
+
+  /* --- plan de coupe : plein ecran, sinon les cotes sont illisibles ---- */
+  .cutmap { max-height: none; }
+
+  /* --- stock ----------------------------------------------------------- */
+  .stocklist li { flex-wrap: wrap; gap: 6px; }
+  .stock-main { flex: 1 1 100%; }
+  .stock-qty { margin-left: auto; font-size: 16px; }
+  .material-use { grid-template-columns: 1fr; }
+
+  /* --- divers ---------------------------------------------------------- */
+  .filters { gap: 5px; }
+  .chip { padding: 7px 12px; font-size: 13px; }
+  .attachments { grid-template-columns: repeat(2, 1fr); }
+  .attachment img, .attachment .filetype { height: 88px; }
+  .kv td:first-child { width: 45%; }
+  .pager { gap: 8px; }
+  .pager .btn { flex: 1; text-align: center; }
+}
+
+/* Ecrans tres etroits : les onglets tiennent encore, en plus serre. */
+@media (max-width: 400px) {
+  .topbar nav a { padding: 4px 1px; }
+  .topbar nav a::after { font-size: 9.5px; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .attachments { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+/* ---------------------------------------------------- edition des categories */
+.catlist { list-style: none; margin: 0; padding: 0; }
+.catlist li {
+  padding: 10px 0; border-bottom: 1px solid var(--rule);
+}
+.catline { display: flex; align-items: center; gap: 8px; }
+.catlist li:last-child { border-bottom: 0; }
+.catrow { display: flex; align-items: center; gap: 8px; flex: 1; margin: 0; }
+.catrow input[type=text] { flex: 1; min-width: 90px; padding: 6px 9px; font-size: 13px; }
+input[type=color] {
+  width: 34px; height: 32px; padding: 2px; flex: none; cursor: pointer;
+  border: 1px solid var(--rule); border-radius: var(--r); background: var(--surface);
+}
+.catlist .dur { white-space: nowrap; }
+/* Telephone : « Enregistrer » et « Supprimer » ne tenaient pas sur la ligne
+   du nom (la page debordait de 50 px). Le compteur passe a la ligne, les
+   boutons restent a cote du nom. */
+@media (max-width: 480px) {
+  .catline { flex-wrap: wrap; }
+  .catrow { flex-wrap: wrap; min-width: 0; }
+  .catrow input[type=text] { min-width: 0; flex-basis: 40%; }
+  .catrow .dur { order: 9; flex-basis: 100%; margin-left: 42px; }
+}
+
+/* Tableau clef/valeur.
+   « break-all » a ete retire : ecrit pour couper de longs jetons sans espace,
+   il tranchait aussi les phrases en plein milieu d'un mot -- « conservees 9 /
+   0 jours ». « break-word » ne coupe que ce qui ne tient vraiment pas. */
+.kv { width: 100%; border-collapse: collapse; font-size: 13px; }
+.kv td { padding: 6px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.kv tr:last-child td { border-bottom: 0; }
+.kv td:first-child { color: var(--muted); width: 40%; padding-right: 16px; }
+.kv td:last-child { text-align: right; overflow-wrap: break-word; }
+
+/* Variante pour les valeurs redigees : une phrase alignee a droite se lit
+   mal, et la colonne etroite multiplie les retours a la ligne. */
+.kv.prose td:first-child { width: 30%; }
+.kv.prose td:last-child { text-align: left; }
+
+@media (max-width: 560px) {
+  /* Deux colonnes sur 380 px laissent 140 px a la valeur : on empile. */
+  .kv.prose td { display: block; width: auto; border-bottom: 0; padding: 2px 0; }
+  .kv.prose tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+  .kv.prose tr:last-child { border-bottom: 0; }
+}
+
+.notice.info { border-left-color: var(--warn); }
+label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+label.check input[type=checkbox] { width: auto; margin: 0; }
+code {
+  font-family: "IBM Plex Mono", monospace; font-size: 12px;
+  background: var(--paper); padding: 1px 5px; border-radius: 3px;
+}
+
+
+/* --- champs supplementaires par categorie ----------------------------- */
+.fields { margin-top: 8px; }
+.fields summary {
+  cursor: pointer; font-size: 12px; color: var(--muted);
+  font-family: "IBM Plex Mono", monospace; padding: 4px 0;
+}
+.fields summary:hover { color: var(--ink); }
+.fieldrow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px; margin: 8px 0 0;
+  padding: 10px; border: 1px solid var(--rule); border-radius: var(--r);
+  background: var(--paper);
+}
+.fieldrow.new { border-style: dashed; }
+.fieldrow input[type=text], .fieldrow select { padding: 6px 9px; font-size: 13px; }
+.fieldrow textarea {
+  grid-column: 1 / -1; min-height: 0; font-size: 13px; padding: 6px 9px;
+}
+.fieldrow-actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+
+/* bloc des champs injectes dans le formulaire de tache */
+.subcard {
+  border: 1px solid var(--rule); border-radius: var(--r);
+  background: var(--paper); padding: 14px 14px 0; margin-bottom: 16px;
+}
+.subcard .eyebrow { display: block; margin-bottom: 10px; }
+
+/* etiquette « Blinds x4 » dans les listes de taches */
+.tag {
+  font-family: "IBM Plex Mono", monospace; font-size: 11px;
+  background: var(--paper); border: 1px solid var(--rule);
+  border-radius: 3px; padding: 0 5px;
+}
+
+.hidden { display: none !important; }
+.spaced { margin-top: 6px; }
+form.inline select { padding: 4px 7px; font-size: 12px; width: auto; }
+
+/* --- commandes -------------------------------------------------------- */
+.orderlist { list-style: none; }
+.orderlist li {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 12px 0; border-bottom: 1px solid var(--rule);
+}
+.orderlist li:last-child { border-bottom: 0; }
+.orderlist li.closed { opacity: .55; }
+.order-main { flex: 1; min-width: 0; }
+.order-ref {
+  font-family: "Bricolage Grotesque", sans-serif; font-weight: 700;
+  font-size: 16px; color: var(--ink); text-decoration: none;
+}
+.order-ref:hover { text-decoration: underline; }
+
+.progress {
+  flex: 1; height: 4px; border-radius: 3px; overflow: hidden;
+  /* rail volontairement tres clair : a 0 %, un rail sombre pleine largeur
+     se lit comme une barre remplie, ce qui est exactement le contresens
+     qu'on veut eviter */
+  background: color-mix(in srgb, var(--rule) 45%, transparent);
+}
+.progress-line { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.progress-pct {
+  font-family: "IBM Plex Mono", monospace; font-size: 11px;
+  color: var(--muted); min-width: 34px; text-align: right;
+}
+.progress-fill { height: 100%; background: var(--accent); border-radius: 3px; }
+.progress-fill.full { background: var(--accent); }
+
+/* --- etapes ----------------------------------------------------------- */
+.steplist { list-style: none; margin: 12px 0; }
+.steplist li {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 0; border-bottom: 1px solid var(--rule);
+}
+.steplist li:last-child { border-bottom: 0; }
+.steplist li.done .step-label {
+  text-decoration: line-through; color: var(--muted);
+}
+.step-label { flex: 1; min-width: 0; }
+
+/* --- pieces jointes --------------------------------------------------- */
+.attachments {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px; margin-bottom: 16px;
+}
+.attachment {
+  border: 1px solid var(--rule); border-radius: var(--r);
+  padding: 8px; background: var(--paper);
+}
+.attachment img {
+  width: 100%; height: 110px; object-fit: cover;
+  border-radius: 3px; display: block;
+}
+.attachment .filetype {
+  display: flex; align-items: center; justify-content: center;
+  height: 110px; background: var(--rule); border-radius: 3px;
+  font-family: "IBM Plex Mono", monospace; font-size: 13px; color: var(--muted);
+}
+.attachment-meta {
+  display: flex; justify-content: space-between; gap: 6px;
+  font-size: 11px; margin: 6px 0 4px;
+}
+.attachment-meta span:first-child {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.notes { white-space: pre-wrap; }
+label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+label.check input { width: auto; }
+input[type=file] { padding: 8px; font-size: 13px; }
+
+
+/* --- livraisons dans le calendrier ------------------------------------ */
+.ev.delivery {
+  border-left-color: var(--accent) !important;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-weight: 600;
+}
+.ev.delivery.done { opacity: .6; }
+.ev.inline-legend {
+  display: inline; padding: 1px 5px; margin: 0; font-size: 11px;
+}
+
+
+/* --- etapes : case a cocher plutot que bouton d'action ----------------- */
+.step-check { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.step-check input[type=checkbox] {
+  width: 17px; height: 17px; flex-shrink: 0; cursor: pointer; margin: 0;
+}
+.steplist .step-label { cursor: pointer; flex: 1; }
+.step-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.step-actions .btn[disabled] { opacity: .25; cursor: default; }
+
+.orderlist.compact li { padding: 10px 0; }
+
+
+/* --- chronometre de la barre du haut ---------------------------------- */
+.timer-bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 4px 4px 4px 12px; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.timer-label {
+  font-size: 12px; color: var(--ink); text-decoration: none;
+  max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.timer-label:hover { text-decoration: underline; }
+.timer-clock {
+  font-family: "IBM Plex Mono", monospace; font-size: 13px;
+  font-weight: 500; font-variant-numeric: tabular-nums;
+}
+
+/* --- creneaux de temps ------------------------------------------------ */
+.entrylist { list-style: none; margin: 10px 0; }
+.entrylist li {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 13px;
+}
+.entrylist li:last-child { border-bottom: 0; }
+.entrylist .when { font-family: "IBM Plex Mono", monospace; font-size: 12px; }
+.entrylist .running { color: var(--accent); font-weight: 600; }
+.entry-note { flex: 1; color: var(--muted); min-width: 0; }
+.manual-entry { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.manual-entry .field { margin: 0; }
+.manual-entry-actions { grid-column: 1 / -1; }
+
+/* =======================================================================
+   ACTIVITES HORS ATELIER
+
+   Un registre visuel distinct des taches et des livraisons : ce n'est ni
+   du travail a faire, ni un jalon client. D'ou l'ambre (--warn), deja
+   utilise dans le projet pour « a savoir » et non pour « a traiter ».
+   ======================================================================= */
+.cal .ev.activity {
+  border-left-color: var(--warn);
+  color: var(--muted);
+  font-style: italic;
+}
+.cal .ev.activity:hover { background: var(--paper); color: var(--ink); }
+
+/* Le temps retire d'une journee, sous la barre de charge. Discret : c'est
+   une explication, pas une alerte. */
+.load-day .busy,
+.plan-busy {
+  font-size: 11px; color: var(--warn); font-weight: 500;
+}
+.load-day .busy { margin-top: 2px; }
+.plan-activities {
+  font-size: 12px; color: var(--muted); font-style: italic;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* Ligne d'action a droite d'une entree de liste. */
+.row-actions { display: flex; gap: 8px; align-items: center; }
+
+/* Bandeau des activites du jour dans le mode atelier. Volontairement plus
+   sobre que le bandeau des livraisons : on ne charge pas la camionnette
+   pour un rendez-vous chez le coiffeur. */
+.ws-activities {
+  border: 1px solid var(--warn); border-radius: var(--r);
+  padding: 10px 14px; margin-bottom: 16px;
+}
+.ws-activity-line {
+  display: flex; gap: 14px; align-items: center;
+  padding: 6px 0; font-size: 17px;
+}
+.ws-activity-main { flex: 1; min-width: 200px; }
+.ws-activity-main span { display: block; font-size: 14px; color: var(--muted); }
+
+/* --- presentation d'accueil ------------------------------------------- */
+/* Un liseré plutot qu'un fond colore : le panneau doit se distinguer sans
+   ecraser le tableau de bord qu'il presente. */
+.welcome { border-left: 3px solid var(--accent); }
+.welcome-list { list-style: none; margin: 4px 0 0; padding: 0; }
+.welcome-list li {
+  display: grid; gap: 2px;
+  padding: 10px 0; border-top: 1px solid var(--rule);
+}
+.welcome-list li:first-child { border-top: 0; }
+.welcome-list strong { font-size: 15px; }
+.welcome-list span { font-size: 13px; line-height: 1.5; }
+.welcome-list .tag { justify-self: start; margin-top: 4px; }
+.welcome-steps { margin: 6px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.7; }
+
+@media (min-width: 780px) {
+  .welcome-list { grid-template-columns: 1fr 1fr; display: grid; gap: 0 24px; }
+  .welcome-list li:nth-child(2) { border-top: 0; }
+}
+
+/* --- zone dangereuse -------------------------------------------------- */
+/* Rouge sur le bord seulement : assez visible pour marquer la rupture avec
+   le reste des reglages, pas au point de crier avant qu'on ait rien fait. */
+.danger-zone { border-left: 3px solid var(--alert); }
+.danger-zone .card-head h2 { color: var(--alert); }
+
+/* --- encart de soutien ------------------------------------------------ */
+/* Pas de couleur d'alerte, pas de gros bouton unique : une demande d'argent
+   dans un outil gratuit doit se voir sans peser. */
+.support-tiers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.support-tier {
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  min-width: 84px; padding: 10px 14px; line-height: 1.2;
+}
+.support-tier strong { font-size: 16px; }
+.support-tier span { font-size: 11px; opacity: .7; }
+
+/* Bandeau de soutien du tableau de bord. Pas de fond colore ni de cadre
+   plein : il doit se lire comme une note de bas de page, pas comme une
+   carte de plus dans la grille. */
+.support-strip {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px; margin-top: 18px; padding: 14px 16px;
+  border: 1px dashed var(--rule); border-radius: 10px;
+}
+.support-strip-text { display: grid; gap: 2px; }
+.support-strip-text strong { font-size: 14px; }
+.support-strip-text span { font-size: 12px; opacity: .75; }
+.support-strip .support-tiers { margin-top: 0; }
+
+@media (max-width: 620px) {
+  .support-strip { flex-direction: column; align-items: stretch; }
+  .support-strip .support-tiers { justify-content: center; }
+}
+
+/* --- page publique de soutien ----------------------------------------- */
+/* Page autonome, sans la navigation de l'application : elle est ouverte par
+   des gens qui n'ont pas de compte, et parfois par un robot de verification
+   d'un service de paiement. */
+body.public { background: var(--bg); }
+/* Barre du haut des pages publiques : reste visible au defilement. Le fond
+   est opaque pour que le texte ne passe pas dessous en transparence. */
+.public-bar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px max(16px, calc((100% - 720px) / 2 + 16px));
+  padding-top: max(10px, env(safe-area-inset-top));
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+}
+.public-bar .brand { font-size: 17px; }
+.public-bar .btn { white-space: nowrap; }
+.public-wrap { max-width: 720px; margin: 0 auto; padding: 32px 16px 48px; }
+.public-head { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+.public-head h1 { margin: 0; }
+.public-head p { margin: 2px 0 0; font-size: 13px; opacity: .75; }
+.centered { text-align: center; margin-top: 18px; }
+
+/* --- interrupteur a deux positions ------------------------------------ */
+/* Les deux etats sont ecrits en toutes lettres et visibles en permanence :
+   une bascule muette oblige a deviner si la position actuelle est « active »
+   ou « a activer ». Ici, la pastille claire designe l'etat en cours. */
+.switchrow {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 12px 0;
+}
+.switchrow + .switchrow { border-top: 1px solid var(--rule); }
+.switchrow strong { display: block; font-size: 14px; }
+.switchrow .hint { display: block; margin: 2px 0 0; }
+
+.switch {
+  display: inline-flex; flex-shrink: 0; padding: 3px;
+  background: var(--rule); border-radius: 999px;
+}
+.switch input { position: absolute; opacity: 0; pointer-events: none; }
+.switch label {
+  margin: 0; padding: 6px 16px; border-radius: 999px; cursor: pointer;
+  font-size: 12px; font-weight: 600; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--muted);
+  transition: background .15s, color .15s;
+}
+.switch input:checked + label {
+  background: var(--surface); color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+}
+/* Le focus clavier doit rester visible : sans cela, naviguer au clavier
+   revient a cliquer a l'aveugle. */
+.switch input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* --- visite guidee ----------------------------------------------------- */
+/* Le voile est un simple conteneur transparent : c'est l'ombre portee du
+   projecteur qui assombrit toute la page autour de la zone mise en avant.
+   Une seule ombre plutot que quatre panneaux a positionner, et la decoupe
+   suit l'element au pixel pres. */
+/* Le voile laisse passer les clics et la molette : la page doit continuer a
+   defiler pendant la visite, sinon une etape situee plus bas devient
+   inatteignable. Seule la bulle capte les clics. */
+#tour-voile { position: fixed; inset: 0; z-index: 900; pointer-events: none; }
+
+/* Rien n'est visible tant que la position n'est pas calculee. Afficher puis
+   corriger produit un saut a chaque etape. */
+#tour-voile .tour-spot, #tour-voile .tour-bulle { opacity: 0; }
+#tour-voile.pret .tour-spot, #tour-voile.pret .tour-bulle { opacity: 1; }
+
+/* Transitions (3.8.2) :
+   - arrivee : le voile s'assombrit, la bulle monte de quelques pixels ;
+   - etape suivante sur la meme page (.change puis .glisse) : la bulle
+     s'efface, le projecteur et la bulle glissent vers la nouvelle cible,
+     la bulle reapparait ;
+   - depart vers une autre page ou fin de visite (.sortie) : tout s'estompe.
+   Le glissement n'est actif que pendant .glisse : le reste du temps, le
+   projecteur doit suivre le defilement de la page sans trainer derriere. */
+:root { --tour-courbe: cubic-bezier(.22, .9, .3, 1); }
+
+.tour-spot {
+  position: fixed; border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(10, 18, 24, 0);
+  transition: box-shadow .32s ease, opacity .2s ease;
+  pointer-events: none;
+}
+#tour-voile.pret .tour-spot { box-shadow: 0 0 0 9999px rgba(10, 18, 24, .62); }
+#tour-voile.glisse .tour-spot {
+  transition: top .42s var(--tour-courbe), left .42s var(--tour-courbe),
+              width .42s var(--tour-courbe), height .42s var(--tour-courbe),
+              box-shadow .32s ease, opacity .2s ease;
+}
+/* Anneau qui pulse une fois autour de la cible qui vient d'etre designee. */
+.tour-spot::after {
+  content: ""; position: absolute; inset: -2px; border-radius: 12px;
+  border: 2px solid var(--accent); opacity: 0;
+}
+.tour-spot.pulse::after { animation: tour-pulse 1s .25s ease-out 1; }
+@keyframes tour-pulse {
+  0%   { opacity: .9; transform: scale(1); }
+  100% { opacity: 0;  transform: scale(1.06); }
+}
+
+.tour-bulle {
+  position: fixed; z-index: 901; pointer-events: auto;
+  transform: translateY(10px) scale(.98);
+  transition: opacity .22s ease, transform .3s var(--tour-courbe);
+  width: min(380px, calc(100vw - 24px));
+  background: var(--surface); color: var(--ink);
+  border-radius: 14px; padding: 20px;
+  box-shadow: 0 18px 44px rgba(10, 18, 24, .34);
+}
+#tour-voile.pret .tour-bulle { transform: none; }
+#tour-voile.glisse .tour-bulle {
+  transition: opacity .22s ease, transform .3s var(--tour-courbe),
+              top .42s var(--tour-courbe), left .42s var(--tour-courbe);
+}
+/* Entre deux etapes : le texte s'efface avant que la bulle ne bouge. */
+#tour-voile.pret.change .tour-bulle {
+  opacity: 0; transform: translateY(6px) scale(.99);
+  transition: opacity .15s ease, transform .15s ease;
+}
+#tour-voile.sortie .tour-spot { box-shadow: 0 0 0 9999px rgba(10, 18, 24, 0); opacity: 0; }
+#tour-voile.sortie .tour-bulle {
+  opacity: 0; transform: translateY(8px) scale(.98);
+  transition: opacity .15s ease, transform .15s ease;
+}
+.tour-bulle h2 { margin: 0 0 8px; font-size: 17px; }
+.tour-bulle p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
+
+.tour-fermer {
+  position: absolute; top: 10px; right: 12px;
+  background: none; border: 0; cursor: pointer;
+  font-size: 22px; line-height: 1; color: var(--muted);
+}
+
+.tour-pied {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-top: 18px;
+  /* Ecran de 320 px : les onze points, « Passer » et « Suivant » ne tiennent
+     pas sur une ligne et le bouton sortait de la bulle. Les boutons passent
+     alors dessous, a droite. */
+  flex-wrap: wrap;
+}
+.tour-points { display: flex; gap: 6px; }
+.tour-points span {
+  width: 7px; height: 7px; border-radius: 4px; background: var(--rule);
+  transition: width .3s var(--tour-courbe), background-color .3s ease;
+}
+/* L'etape en cours s'etire en pastille ; les etapes vues gardent un peu
+   de la couleur d'accent : on voit d'un coup d'oeil le chemin parcouru. */
+.tour-points span.fait { background: color-mix(in srgb, var(--accent) 45%, var(--rule)); }
+.tour-points span.on { width: 20px; background: var(--accent); }
+
+.tour-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.tour-passer {
+  background: none; border: 0; cursor: pointer;
+  font-size: 13px; color: var(--muted); padding: 6px;
+}
+.tour-suivant {
+  background: var(--accent); color: var(--on-accent); border: 0; cursor: pointer;
+  padding: 9px 20px; border-radius: 8px; font-size: 14px; font-weight: 600;
+}
+.tour-suivant:disabled { opacity: .75; cursor: default; }
+
+/* Au telephone, la bulle se cale en bas de l'ecran : la coller contre un
+   onglet de 60 px de large la rendrait illisible, et le pouce est deja la. */
+@media (max-width: 639px) {
+  .tour-bulle {
+    top: auto !important; bottom: 12px; left: 12px !important;
+    width: calc(100vw - 24px);
+  }
+  /* Cible en bas de l'ecran (bouton « + » flottant) : la bulle monte pour
+     ne pas la cacher. Encoche de l'iPhone comprise. */
+  .tour-bulle.en-haut {
+    top: calc(12px + env(safe-area-inset-top, 0px)) !important; bottom: auto;
+  }
+}
+
+/* « Reduire les animations » du systeme : la visite passe d'une bulle a
+   l'autre sans aucun mouvement (tour.js raccourcit aussi ses delais). */
+@media (prefers-reduced-motion: reduce) {
+  #tour-voile .tour-spot, #tour-voile .tour-bulle, .tour-points span {
+    transition: none !important; animation: none !important;
+  }
+  .tour-spot::after { display: none; }
+}
+
+/* Actions de la page d'accueil : la visite d'abord, la lecture ensuite. */
+.welcome-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+
+/* --- choix de la couleur d'accent -------------------------------------- */
+.accent-choices { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.accent-choices input { position: absolute; opacity: 0; pointer-events: none; }
+.accent-choices label {
+  width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
+  margin: 0; border: 2px solid transparent; box-shadow: 0 0 0 1px var(--rule);
+}
+.accent-choices input:checked + label {
+  border-color: var(--surface); box-shadow: 0 0 0 2px var(--ink);
+}
+.accent-choices input:focus-visible + label { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+/* --- retours utilisateurs ---------------------------------------------- */
+.feedback textarea { min-height: 110px; }
+
+/* --- report d'echeance -------------------------------------------------- */
+.snooze-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.snooze-libre { display: flex; gap: 6px; align-items: center; }
+.snooze-libre input { width: 78px; }
+
+/* --- sous-sections des reglages ---------------------------------------- */
+/* Onze cartes a la suite faisaient une page a faire defiler longtemps, ou
+   « Supprimer mon compte » voisinait avec le choix des couleurs. Les onglets
+   regroupent par intention plutot que par ordre d'ecriture. */
+.subtabs {
+  display: flex; gap: 4px; margin: 0 0 var(--gap);
+  border-bottom: 1px solid var(--rule);
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.subtabs::-webkit-scrollbar { display: none; }
+.subtabs button {
+  flex: 0 0 auto; background: none; border: 0; cursor: pointer;
+  padding: 10px 14px; font-size: 14px; color: var(--muted);
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+  white-space: nowrap;
+}
+.subtabs button:hover { color: var(--ink); }
+.subtabs button.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.subtabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Sans JavaScript, aucun panneau ne porte la classe « on » : tout reste
+   visible, a la suite. C'est le comportement voulu, pas un oubli. */
+.subpanel.on ~ .subpanel:not(.on) { display: none; }
+.subtabs ~ .subpanel:not(.on) { display: none; }
+.subpanel.on { display: block; }
+
+/* Lien vers les mentions legales : present sans s'imposer, a la fois sur la
+   page de connexion (avant de creer un compte) et en bas des reglages. */
+.legal-link { margin-top: 18px; text-align: center; font-size: 12px; }
+.legal-link a { color: var(--muted); }
+.legal-link a:hover { color: var(--ink); }
+
+/* --- annonces de nouveautes ------------------------------------------- */
+.announce-banner {
+  display: flex; gap: 16px; align-items: flex-start; justify-content: space-between;
+  background: var(--surface);
+  border: 1px solid var(--rule); border-left: 3px solid var(--accent);
+  border-radius: 0 var(--r) var(--r) 0;
+  padding: 16px 18px; margin-bottom: 22px;
+}
+.announce-banner h2 { margin: 2px 0 6px; font-size: 17px; }
+.announce-banner form { flex-shrink: 0; }
+.announce-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.55; }
+.announce-list li + li { margin-top: 3px; }
+@media (max-width: 640px) {
+  .announce-banner { flex-direction: column; }
+  .announce-banner form { align-self: flex-end; }
+}
+
+.announce-version { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.announce-section {
+  margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted);
+}
+.announce-item { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0; }
+.announce-item input[type=checkbox] { margin-top: 9px; flex-shrink: 0; width: 16px; height: 16px; }
+/* La hauteur suit le texte (Chrome, Edge, Safari recents) ; ailleurs, les
+   3 lignes de rows="3" et la poignee de redimensionnement prennent le relais. */
+.announce-item textarea { min-height: 0; font-size: 13px; field-sizing: content; }
+/* Point decoche : estompe, pour voir d'un coup d'oeil ce qui partira. */
+.announce-item:has(input:not(:checked)) textarea { opacity: .55; }
+
+/* --- mise a jour (admin) ---------------------------------------------- */
+.update-log {
+  font-family: "IBM Plex Mono", monospace; font-size: 11.5px; line-height: 1.5;
+  background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r);
+  padding: 10px 12px; margin: 8px 0 0; max-height: 320px; overflow: auto;
+  white-space: pre-wrap; word-break: break-word;
+}
+
+/* --- raccourcis clavier ------------------------------------------------ */
+kbd {
+  font-family: "IBM Plex Mono", monospace; font-size: 11px;
+  border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px;
+  padding: 0 5px; background: var(--paper);
+}
+dialog.shortcuts {
+  border: 1px solid var(--rule); border-radius: var(--r);
+  background: var(--surface); color: var(--ink);
+  padding: 18px 22px; min-width: 280px; max-width: calc(100vw - 32px);
+}
+dialog.shortcuts::backdrop { background: rgba(0, 0, 0, .45); }
+dialog.shortcuts h2 { margin: 0 0 10px; font-size: 17px; }
+dialog.shortcuts td:first-child { width: 48px; }
+dialog.shortcuts td:last-child { text-align: left; }
+[hidden] { display: none !important; }
+
+/* --- ajout rapide ------------------------------------------------------- */
+.quickadd { padding: 14px 16px; margin-bottom: 18px; }
+.quickadd .eyebrow { display: block; margin-bottom: 6px; }
+.quickadd-row { display: flex; gap: 8px; }
+.quickadd-row input { flex: 1; min-width: 0; }
+.quickadd-preview { margin: 8px 0 0; min-height: 1.4em; }
+
+/* --- import ------------------------------------------------------------- */
+.table-scroll { overflow-x: auto; }
+.import-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.import-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; }
+.import-table th, .import-table td { padding: 7px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.import-table td:not(:first-child) { white-space: nowrap; }
+.import-table tr.is-done td:first-child { color: var(--muted); }
+label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+
+/* --- interrupteur de langue (FR / EN) ----------------------------------- */
+.langswitch { margin: 0; align-items: center; }
+.langswitch button {
+  border: 0; background: transparent; cursor: pointer;
+  padding: 5px 11px; border-radius: 999px;
+  font: 600 11px/1 "IBM Plex Sans", sans-serif; letter-spacing: .06em; color: var(--muted);
+}
+.langswitch button.on {
+  background: var(--surface); color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .12); cursor: default;
+}
+.langswitch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Pages sans compte (connexion, inscription...) : en haut a droite de la
+   page, hors du centrage de la carte. */
+.auth-lang { position: absolute; top: 16px; right: 16px; z-index: 5; }
+.public-bar .langswitch { margin-left: auto; }
+.public-bar .langswitch + .btn { margin-left: 10px; }
+
+
+/* Onglet Change log (reglages, administrateur) : une version par bloc,
+   le resume en clair, le detail replie. */
+.journal { list-style: none; margin: 0; padding: 0; }
+.journal > li { padding: 12px 0; border-top: 1px solid var(--rule); }
+.journal > li:first-child { border-top: 0; padding-top: 0; }
+.journal-tete { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.journal ul { margin: 6px 0 0; padding-left: 20px; }
+.journal ul li { margin: 2px 0; }
+.journal details { margin-top: 6px; }
+.journal summary { cursor: pointer; color: var(--muted); font-size: .9em; }
+.journal-detail { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85em;
+                  background: var(--surface-alt); padding: 10px; border-radius: var(--r); margin: 6px 0 0;
+                  max-width: 100%; overflow-x: auto; }
+
+/* ---------------------------------------------------- demandes d'acces (v2.6) */
+.candidature-card { max-width: 520px; }
+.candidature-card .btn { width: 100%; }
+.candidature-card textarea { width: 100%; }
+.spaced-sm { margin-top: 6px; }
+/* Champ piege : hors de l'ecran plutot que display:none, que certains
+   robots savent reperer. aria-hidden + tabindex=-1 l'ecartent des lecteurs
+   d'ecran et du clavier. */
+.piege { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.demande { padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.demande:last-child { border-bottom: 0; }
+.demande-tete { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 8px; }
+.demande-texte { white-space: pre-wrap; background: var(--paper); border-radius: var(--r);
+  padding: 10px 12px; margin: 10px 0; font-size: 14px; overflow-wrap: anywhere; }
+.demande .actions, .invite-ligne .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.demande .actions form, .invite-ligne form { margin: 0; }
+.refus { display: flex; gap: 8px; align-items: center; }
+.invite-ligne { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.invite-ligne:last-child { border-bottom: 0; }
+.invite-form { display: grid; grid-template-columns: 2fr 1.4fr 1fr; gap: 0 12px; align-items: end; }
+.invite-form .actions { grid-column: 1 / -1; }
+@media (max-width: 640px) { .invite-form { grid-template-columns: 1fr; } }
+
+/* ---------------------------------------------------- 2.7 */
+/* Infobulle « ? » : survol ou focus clavier, sans script. */
+.aide { position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; margin-left: 4px; border-radius: 50%; cursor: help;
+  font: 600 10px/1 "IBM Plex Sans", sans-serif; letter-spacing: 0; text-transform: none;
+  color: var(--muted); border: 1px solid var(--rule); background: var(--surface); vertical-align: 1px; }
+.aide:hover, .aide:focus { color: var(--ink); border-color: var(--muted); outline: none; }
+.aide::after { content: attr(data-aide); position: absolute; z-index: 40; left: 50%; top: calc(100% + 6px);
+  transform: translateX(-50%); width: max-content; max-width: min(300px, 80vw); padding: 8px 10px;
+  border-radius: var(--r); background: var(--ink); color: var(--surface);
+  font: 400 12.5px/1.45 "IBM Plex Sans", sans-serif; white-space: normal; text-align: left;
+  box-shadow: 0 4px 14px rgba(23,33,43,.2); display: none; pointer-events: none; }
+/* display:none au repos : une bulle seulement transparente occupe quand meme
+   de la place, et faisait deborder la page au telephone. */
+.aide:hover::after, .aide:focus::after { display: block; }
+@media (max-width: 700px) {
+  .aide { position: static; }
+  .aide::after { left: 16px; right: 16px; top: auto; transform: none; width: auto; max-width: none; position: absolute; margin-top: 22px; }
+}
+/* Formulaire de tache : options repliees */
+.plus-options { margin: 4px 0 14px; border: 1px solid var(--rule); border-radius: var(--r); padding: 0 12px; }
+.plus-options > summary { cursor: pointer; padding: 10px 0; font-size: 14px; color: var(--muted); font-weight: 500; }
+.plus-options[open] > summary { color: var(--ink); }
+.plus-options[open] { padding-bottom: 12px; }
+/* Accueil : semaine de travail */
+.capacite .weekdays { flex-wrap: wrap; }
+/* Page Candidatures */
+.attente { font-size: 12px; color: var(--muted); }
+.attente.vieille { color: var(--alert); font-weight: 600; }
+.note-form { margin: 0 0 10px; }
+.note-row { display: flex; gap: 8px; align-items: flex-start; }
+.note-row textarea { flex: 1; min-height: 36px; font-size: 13px; }
+.suspend-form { display: flex; gap: 8px; margin: 10px 0; }
+.suspend-form input { flex: 1; }
+.bars.precision .fill { background: var(--accent); }
+@media (max-width: 700px) {
+  /* Saisie manuelle de creneaux : les champs date/heure ont une largeur
+     propre qui faisait deborder la fiche d'une tache au telephone. */
+  .manual-entry { grid-template-columns: minmax(0, 1fr); }
+  .manual-entry input { min-width: 0; width: 100%; }
+}
+
+/* ---------------------------------------------------- 2.8 : message a tous */
+.announce-par { margin: 6px 0 0; max-width: 72ch; }
+
+/* ---------------------------------------------------- 2.8.1 : installer */
+.install-tip { display: flex; flex-direction: column; gap: 8px; }
+.install-tip[hidden] { display: none; }
+.install-tip .actions { display: flex; gap: 8px; }
+
+/* --- 3.0 : projets partages ------------------------------------------- */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.projet-ligne {
+  display: block; padding: 12px 0; border-bottom: 1px solid var(--rule);
+  color: var(--ink); text-decoration: none;
+}
+.projet-ligne:last-child { border-bottom: 0; }
+.projet-ligne:hover .projet-nom { text-decoration: underline; }
+.projet-nom { display: block; font-weight: 500; }
+.projet-nom .hint { display: block; font-weight: 400; margin-top: 2px; }
+.projet-taches li { align-items: flex-start; }
+.projet-titre { font-weight: 500; }
+/* Reattribution : discrete, sous la tache, sur une ligne qui peut passer
+   a la ligne au telephone. */
+.reattribuer { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.reattribuer select { width: auto; max-width: 60%; font-size: 12px; padding: 4px 8px; }
+.tag-projet { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+
+/* --- 3.1 : onglet « Designer » (administrateur seul) ---------------------
+   Un huitieme onglet ne tient ni dans la barre resserree (701 a 1180 px, ou
+   il passait sous le champ de recherche) ni dans la barre du bas d'un
+   telephone. En dessous de 1181 px, la page reste accessible par
+   Reglages > A propos. */
+@media (max-width: 1180px) {
+  .topbar nav a.nav-designer { display: none; }
+}
+
+/* --- 3.3 : budget d'un projet ------------------------------------------ */
+.page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.stat .value.money { font-size: 22px; overflow-wrap: anywhere; }
+.stats-3 { grid-template-columns: repeat(3, 1fr); }
+.tarif-ligne, .depense-ligne {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 8px 0; border-bottom: 1px solid var(--rule);
+}
+.tarif-form, .depense-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 0; }
+.tarif-form input[name=name] { flex: 1 1 140px; min-width: 0; }
+.input-montant { width: 110px !important; text-align: right; }
+.input-devise { width: 70px !important; }
+.tarif-total { white-space: nowrap; }
+.dep-libelle { flex: 2 1 180px; min-width: 0; }
+.dep-cat { flex: 1 1 110px; min-width: 0; }
+.dep-note { flex: 2 1 160px; min-width: 0; }
+.dep-montant { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; }
+.dep-montant .hint { margin: 0; }
+.quantites { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0 12px; }
+.budget-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.budget-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.budget-table th, .budget-table td { padding: 7px 8px; border-bottom: 1px solid var(--rule); }
+.budget-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.budget-table tfoot td, .budget-table.total td { font-weight: 600; border-bottom: 0; }
+.budget-table tr.solde td:first-child a { color: var(--muted); }
+.budget-table td.late { color: var(--alert); }
+.badge-ok { color: var(--accent); font-weight: 700; }
+@media (max-width: 700px) {
+  .stats-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .stat .value.money { font-size: 17px; }
+  .input-montant { width: 96px !important; }
+}
+/* Quantites par tarif : un nom de tarif long passe sur deux lignes ; le
+   prix va toujours dessous et les champs restent alignes en bas. */
+.quantites .field { display: flex; flex-direction: column; }
+.quantites label { flex: 1; }
+.quantites label .hint { display: block; margin-top: 1px; font-weight: 400; }
+
+/* ---------------------------------------------------- assistant IA (3.4) */
+/* Bouton rond en bas a droite, et panneau de conversation au-dessus. Au
+   telephone, le bouton passe a gauche : la droite est prise par « + ». */
+.assistant-fab {
+  position: fixed; right: 20px; bottom: 20px; z-index: 40;
+  width: 48px; height: 48px; border-radius: 50%; border: 0;
+  background: var(--accent); color: var(--on-accent);
+  font-size: 22px; font-weight: 600; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(23,33,43,.22);
+}
+.assistant {
+  position: fixed; right: 20px; bottom: 80px; z-index: 41;
+  width: min(400px, calc(100vw - 24px)); max-height: min(560px, calc(100vh - 120px));
+  display: flex; flex-direction: column; gap: 8px;
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--rule); border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(23,33,43,.25); padding: 12px;
+}
+.assistant-tete { display: flex; align-items: center; gap: 8px; }
+.assistant-tete button { margin-left: auto; }
+.assistant-fil { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
+.assistant-msg { margin: 0; padding: 8px 10px; border-radius: 8px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.assistant-msg p { margin: 0 0 6px; }
+.assistant-msg p:last-child { margin-bottom: 0; }
+.assistant-msg ol, .assistant-msg ul { margin: 0 0 6px; padding-left: 20px; }
+.assistant-ia { background: var(--surface-alt); align-self: flex-start; max-width: 92%; }
+.assistant-moi { background: var(--accent); color: var(--on-accent); align-self: flex-end; max-width: 85%; white-space: pre-wrap; }
+.assistant-attente { color: var(--muted); font-style: italic; }
+.assistant-erreur { color: var(--alert); }
+.assistant-form textarea { width: 100%; resize: vertical; font: inherit; box-sizing: border-box; }
+.assistant-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.assistant .hint { margin: 0; font-size: 12px; color: var(--muted); }
+@media (max-width: 700px) {
+  .assistant-fab { right: auto; left: 16px; bottom: 72px; }
+  .assistant { right: 12px; left: 12px; width: auto; bottom: 132px; max-height: calc(100vh - 200px); }
+}
+@media print { .assistant-fab, .assistant { display: none !important; } }
+.assistant-essai { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border: 1px solid var(--rule); border-radius: 999px; padding: 1px 7px; }
+
+/* ---------------------------------------------------- 3.5 : User ID (page Projets) */
+.user-id {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+}
+.user-id-label {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em;
+}
+.user-id-code {
+  font-family: "IBM Plex Mono", monospace; font-size: 17px; font-weight: 500;
+  color: var(--ink); background: var(--surface);
+  border: 1px solid var(--rule); border-radius: 8px;
+  padding: 6px 12px; cursor: copy;
+}
+.user-id-code:hover { border-color: var(--accent); }
+.user-id-copie { font-size: 12px; }
+
+/* La (?) et son infobulle : au survol a la souris, au focus au clavier
+   ou au toucher (tabindex="0"). */
+.info-bulle {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 17px; height: 17px; border-radius: 50%;
+  border: 1px solid var(--muted); color: var(--muted);
+  font-size: 11px; font-weight: 600; cursor: help;
+  text-transform: none; letter-spacing: 0;
+}
+.info-bulle:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.info-bulle-texte {
+  display: none; position: absolute; top: calc(100% + 8px); right: -8px;
+  width: 240px; padding: 8px 10px; border-radius: 8px;
+  background: var(--ink); color: var(--surface);
+  font-size: 13px; font-weight: 400; line-height: 1.4; text-align: left;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .18); z-index: 30;
+}
+.info-bulle:hover .info-bulle-texte,
+.info-bulle:focus .info-bulle-texte { display: block; }
+
+/* Grand ecran : tout a droite de la page, sous « Nouvelle tache » et
+   « Quitter », a la hauteur du titre. En dessous, il reste dans l'en-tete
+   de la page, sous la description. */
+@media (min-width: 1200px) {
+  .page-head-userid .user-id {
+    position: absolute; top: 88px; right: 24px; align-items: flex-end; text-align: right;
+  }
+}
+
+/* ---------------------------------------------------- 3.5 : guide video d'un modele */
+.guide-video video {
+  display: block; width: 100%; height: auto; border-radius: 8px;
+  background: #12282C; aspect-ratio: 16 / 9;
+}
+.guide-video .hint { margin: 10px 0 0; }
+.guide-etapes { margin: 0; padding-left: 22px; }
+.guide-etapes li { margin: 0 0 10px; line-height: 1.5; }
+
+/* --- 3.6 : glisser-deposer des taches (static/move.js) ------------------
+   Calendrier et « jour par jour » du Planning. */
+[data-move-task] {
+  cursor: grab; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+.plan-task { border-bottom: 1px dotted var(--muted); }
+.plan-task:hover { color: var(--ink); }
+.tf-glisse, .tf-glisse * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+.tf-source { opacity: .35; }
+[data-drop-date].tf-cible, [data-drop-date].tf-envoi {
+  background: var(--paper); box-shadow: inset 0 0 0 2px var(--accent);
+}
+.planlist li[data-drop-date] { border-radius: 6px; }
+.tf-fantome {
+  position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none;
+  max-width: 260px; padding: 8px 12px; border-radius: var(--r);
+  background: var(--surface); color: var(--ink); border: 1px solid var(--rule);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .18); font-size: 13px; line-height: 1.35;
+}
+.tf-fantome strong { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tf-fantome small { display: block; color: var(--muted); margin-top: 2px; }
+@media (max-width: 700px) {
+  /* Au telephone, le calendrier cache les jours vides : pendant un glisser,
+     on les montre (jours a venir seulement) pour pouvoir y lacher la tache. */
+  .tf-glisse .cal td[data-drop-date] { display: block; }
+}
+
+/* --- 3.6.1 : vue jour du Calendrier (calendar_day.html) -----------------
+   Une grille horaire facon agenda. Les positions (top, height, left, width)
+   sont calculees par app/dayview.py et posees en style en ligne. */
+.cal .daylink { color: inherit; text-decoration: none; padding: 0 3px; border-radius: 4px; }
+.cal .daylink:hover, .cal .daylink:focus-visible { background: var(--paper); color: var(--accent); }
+.cal td[data-day-href] { cursor: pointer; }
+
+.dv-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--gap); align-items: start; }
+.dv-layout > .card, .dv-side > .card { margin-top: 0; }
+.dv-side { display: grid; gap: var(--gap); position: sticky; top: 76px; }
+.dv-card { padding: 16px 16px 16px 0; }
+.dv-grid { position: relative; }
+.dv-hour {
+  position: absolute; left: 0; right: 0; height: 0;
+  border-top: 1px solid var(--rule);
+}
+.dv-hour span {
+  position: absolute; left: 0; top: -9px; width: 56px; padding-right: 10px; box-sizing: border-box;
+  text-align: right; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; color: var(--muted);
+  background: var(--surface);
+}
+.dv-hour:first-child span { top: 2px; }
+.dv-cols { position: absolute; top: 0; bottom: 0; left: 64px; right: 0; }
+.dv-bloc {
+  position: absolute; box-sizing: border-box; overflow: hidden;
+  display: flex; flex-direction: column; gap: 1px;
+  padding: 5px 9px; border-radius: 6px; text-decoration: none; color: var(--ink);
+  font-size: 13px; line-height: 1.3; z-index: 1;
+}
+.dv-bloc strong { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dv-bloc .dv-heure { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11.5px; color: var(--muted); }
+.dv-bloc .dv-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dv-bloc:hover, .dv-bloc:focus-visible { z-index: 2; box-shadow: 0 4px 14px rgba(0, 0, 0, .14); }
+/* Tache : une fenetre indicative (avant l'echeance), pas un rendez-vous --
+   fond clair hachure et filet de la couleur de categorie. */
+.dv-tache {
+  background: repeating-linear-gradient(135deg, var(--surface) 0 8px, var(--surface-alt) 8px 16px);
+  border: 1px solid var(--rule); border-left: 4px solid #8A8F98;
+}
+.dv-tache.done { opacity: .6; }
+.dv-tache.done strong { text-decoration: line-through; }
+/* Activite : a sa vraie heure, plein, ambre comme dans le mois. */
+/* Ambre fonce : le blanc doit s'y lire (contraste 4,5:1 au moins), ce que
+   --warn ne permet pas. */
+.dv-activite { background: #8A5A0E; color: #FFFFFF; border: 1px solid #8A5A0E; }
+.dv-activite .dv-heure, .dv-activite .dv-sub { color: rgba(255, 255, 255, .88); }
+/* Bloc court : une seule ligne, titre et heure cote a cote. */
+.dv-bloc.court { flex-direction: row; align-items: baseline; gap: 8px; padding-top: 2px; padding-bottom: 2px; }
+.dv-bloc.court .dv-sub { display: none; }
+.dv-prio { color: var(--alert); font-weight: 700; }
+.dv-activite .dv-prio { color: #FFFFFF; }
+.dv-now { position: absolute; left: -6px; right: 0; height: 2px; background: var(--alert); z-index: 3; pointer-events: none; }
+.dv-now::before { content: ""; position: absolute; left: -4px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--alert); }
+
+.dv-liste { list-style: none; margin: 0; padding: 0; }
+.dv-liste li { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--rule); }
+.dv-liste li:first-child { border-top: 0; }
+.dv-liste a { color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-liste a:hover { color: var(--accent); }
+.dv-liste-h { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; color: var(--muted); }
+.dv-liste li.done a { color: var(--muted); text-decoration: line-through; }
+.dv-liste-act a { color: var(--warn); }
+
+@media (max-width: 1000px) {
+  .dv-layout { grid-template-columns: minmax(0, 1fr); }
+  .dv-side { position: static; }
+}
+@media (max-width: 700px) {
+  .dv-card { padding: 12px 10px 12px 0; }
+  .dv-hour span { width: 46px; padding-right: 6px; }
+  .dv-cols { left: 52px; }
+  .dv-bloc { padding: 4px 7px; font-size: 12.5px; }
+}
+
+/* --- 3.6.1 : page de connexion « A1 » (login.html) ----------------------
+   Formulaire a gauche, apercu anime du Planning a droite. L'apercu a ses
+   propres couleurs fixes (bleu nuit et or) : il ne suit pas le theme, comme
+   une illustration. Masque sous 900 px ; fige si le systeme demande de
+   reduire les animations. */
+main.auth.auth-split { display: block; padding: 0; }
+.login-split { display: flex; min-height: 100vh; }
+.login-form {
+  flex: 1 1 440px; min-width: 0; box-sizing: border-box;
+  display: flex; flex-direction: column; padding: 28px 40px;
+}
+.login-brand {
+  display: flex; align-items: center; gap: 10px;
+  font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 700; font-size: 22px;
+}
+.login-mark { width: 12px; height: 12px; border-radius: 3px; background: var(--ink); }
+.login-form .auth-card {
+  flex: 1; display: flex; flex-direction: column; justify-content: center;
+  max-width: 400px; margin: 0 auto; padding: 40px 0;
+  animation: lg-up .7s ease-out both;
+}
+.login-form .auth-card h1 { font-size: 34px; letter-spacing: -.01em; }
+.login-form .auth-card .sub { font-size: 15px; }
+.login-form input[type=email], .login-form input[type=password] { height: 48px; font-size: 15px; }
+.login-label-row { display: flex; align-items: baseline; gap: 12px; }
+.login-label-row label { flex: 1; }
+.login-forgot { font-size: 13px; }
+.login-submit { height: 50px; font-size: 16px; background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.login-submit:hover { background: var(--ink); opacity: .88; }
+.login-alt { text-align: left; font-size: 14px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--rule); }
+.login-form .legal-link { margin: 0; }
+
+.login-show {
+  flex: 1 1 560px; min-width: 0; box-sizing: border-box;
+  background: #17212B; color: #EEF1F4; padding: 56px;
+  display: flex; flex-direction: column; justify-content: center; gap: 34px;
+}
+.login-pitch { display: flex; flex-direction: column; gap: 12px; max-width: 520px; }
+.login-eyebrow { margin: 0; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #A7B3BF; }
+.login-pitch h2 {
+  margin: 0; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 700;
+  font-size: clamp(34px, 3.6vw, 50px); line-height: 1.02; letter-spacing: -.02em; color: #EEF1F4;
+}
+.login-pitch h2 span { color: #D4AE5C; }
+.login-pitch p { margin: 0; color: #C3CCD5; font-size: 17px; max-width: 440px; }
+
+.login-board {
+  box-sizing: border-box; width: 100%; max-width: 560px;
+  background: #212C38; border: 1px solid #2E3B49; border-radius: 16px;
+  padding: 22px 24px 18px; display: flex; flex-direction: column; gap: 14px;
+}
+.login-status { position: relative; height: 22px; font-size: 14px; font-weight: 600; }
+.login-st { position: absolute; inset: 0; display: flex; align-items: center; gap: 8px; }
+.login-st i { width: 8px; height: 8px; border-radius: 50%; }
+.login-st-avant { color: #F0A58F; animation: lg-avant 10s ease-in-out infinite; }
+.login-st-avant i { background: #E2795F; }
+.login-st-apres { color: #D4AE5C; opacity: 0; animation: lg-apres 10s ease-in-out infinite; }
+.login-st-apres i { background: #D4AE5C; }
+
+.login-chart {
+  position: relative; height: 200px; border-bottom: 1px solid #3A4856;
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end;
+}
+.login-cap { position: absolute; left: 0; right: 0; bottom: 160px; border-top: 1px dashed #7F8D9B; }
+.login-cap span { position: absolute; right: 0; bottom: 4px; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; color: #A7B3BF; }
+.login-col { position: relative; height: 200px; }
+.login-bar {
+  position: absolute; left: 7px; right: 7px; bottom: 0;
+  background: #5B6B7B; border-radius: 6px 6px 0 0;
+  transform-origin: bottom; animation: lg-grow 10s ease-out infinite both;
+}
+/* Le bloc fait exactement la largeur d'une colonne : translate(200 %)
+   l'amene donc deux jours plus loin (mercredi -> vendredi). 80 px plus bas :
+   il passe du haut de la barre de mercredi (134 px) a celle de vendredi. */
+.login-move { position: absolute; left: 0; right: 0; bottom: 134px; height: 52px; z-index: 2; animation: lg-move 10s ease-in-out infinite; }
+.login-chip {
+  height: 52px; margin: 0 7px; border-radius: 6px; background: #E2795F; color: #17212B;
+  font-size: 11px; font-weight: 600; line-height: 1.2;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  animation: lg-col 10s ease-in-out infinite;
+}
+.login-cursor { position: absolute; left: 58%; top: 26px; opacity: 0; animation: lg-cursor 10s ease-in-out infinite; }
+.login-days {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center;
+  font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; color: #A7B3BF; text-transform: capitalize;
+}
+
+@keyframes lg-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes lg-grow { 0% { transform: scaleY(0); } 10%, 92% { transform: scaleY(1); } 100% { transform: scaleY(0); } }
+@keyframes lg-move { 0%, 8% { opacity: 0; transform: none; } 14%, 44% { opacity: 1; transform: none; } 58%, 92% { opacity: 1; transform: translate(200%, 80px); } 100% { opacity: 0; transform: translate(200%, 80px); } }
+@keyframes lg-col { 0%, 50% { background: #E2795F; } 58%, 100% { background: #D4AE5C; } }
+@keyframes lg-avant { 0%, 48% { opacity: 1; } 54%, 100% { opacity: 0; } }
+@keyframes lg-apres { 0%, 52% { opacity: 0; } 58%, 94% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes lg-cursor { 0%, 32% { opacity: 0; } 38%, 60% { opacity: 1; } 66%, 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  /* Image figee sur la fin de l'histoire : la reunion deja a vendredi. */
+  .login-form .auth-card, .login-bar, .login-chip, .login-cursor, .login-st { animation: none; }
+  .login-move { animation: none; transform: translate(200%, 80px); }
+  .login-chip { background: #D4AE5C; }
+  .login-st-avant { opacity: 0; }
+  .login-st-apres { opacity: 1; }
+}
+@media (max-width: 900px) {
+  /* 3.8.1 : au telephone, l'apercu anime reste visible, en version compacte
+     entre le logo et le formulaire (avant : masque). display: contents sur
+     .login-form fait de ses enfants des elements de la colonne, qu'on peut
+     alors ordonner : logo, apercu, formulaire, lien legal. */
+  .login-split { flex-direction: column; min-height: 0; }
+  .login-form { display: contents; }
+  .login-brand { order: 0; padding: 18px 20px 0; }
+  .login-show {
+    order: 1; flex: none; margin: 14px 14px 0; padding: 18px 18px 14px; border-radius: 16px;
+    max-width: 560px; align-self: center; width: calc(100% - 28px);
+    gap: 12px; justify-content: flex-start;
+  }
+  .login-pitch { gap: 6px; }
+  .login-pitch h2 { font-size: 26px; }
+  .login-pitch p { display: none; }
+  .login-eyebrow { font-size: 11px; }
+  /* Le graphique garde ses mesures en px (l'animation en depend) : on le
+     reduit d'un bloc avec zoom ; en largeur automatique il remplit quand
+     meme le panneau. */
+  .login-board { zoom: .62; width: auto; max-width: none; }
+  .login-form .auth-card { order: 2; flex: none; width: 100%; max-width: 400px; box-sizing: border-box; padding: 22px 20px 10px; margin: 0 auto; }
+  .login-form .auth-card h1 { font-size: 28px; }
+  .login-form .legal-link { order: 3; padding: 0 20px 20px; }
+}
+@media (max-width: 900px) and (max-height: 640px) {
+  /* Petits ecrans (iPhone SE…) : le formulaire passe avant le graphique. */
+  .login-show { display: none; }
+}
+/* ---------------------------------------------------- 3.6 : Continuer avec Google */
+.btn-google {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; box-sizing: border-box; min-height: 44px;
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--rule); border-radius: 10px;
+  font-weight: 500; text-decoration: none;
+}
+.btn-google:hover { border-color: var(--accent); color: var(--ink); }
+.btn-google img { flex: none; }
+.actions .btn-google { width: auto; padding: 0 18px; }
+.auth-ou {
+  display: flex; align-items: center; gap: 12px; margin: 14px 0;
+  color: var(--muted); font-size: 13px;
+}
+.auth-ou::before, .auth-ou::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+
+/* --- 3.7.1 : vue jour, changer l'heure d'une tache en la faisant glisser
+   (static/dayview-move.js). Le bloc attrape passe au premier plan, cadre
+   de la couleur d'accent ; l'etiquette donne la nouvelle fenetre. */
+[data-dv-task] { cursor: grab; -webkit-touch-callout: none; }
+.dv-bloc.dv-glisse {
+  z-index: 5; outline: 2px solid var(--accent); outline-offset: -1px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .22); transition: none;
+}
+.dv-bloc.dv-glisse .dv-heure, .dv-bloc.dv-glisse .dv-sub { display: none; }
+.dv-etiquette {
+  font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11.5px;
+  font-weight: 600; color: var(--accent); white-space: nowrap;
+}
+.dv-bloc.dv-inchange .dv-etiquette { color: var(--muted); }
+.dv-bloc.dv-envoi { opacity: .7; }
+
+/* ===================================================== fiche de tache (3.8)
+   Maquette C : deux colonnes, chronometre en haut a droite, barre du bas
+   toujours visible (« Enregistrer », « Marquer terminee »). Uniquement des
+   variables de couleur : clair, sombre et habillages du Designer suivent. */
+.tf-page { max-width: 1160px; }
+.tf-retour { margin: 0 0 4px; font-size: 14px; }
+.tf-retour a { text-decoration: none; }
+.tf-surtitre {
+  margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--muted); font-family: inherit;
+}
+.tf-intro { margin: 4px 0 0; }
+.tf-tete { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin: 6px 0 18px; }
+.tf-titre { flex: 1 1 420px; min-width: 0; margin: 0; }
+.tf-titre label { font-size: 12px; color: var(--muted); }
+.tf-titre input {
+  border: 0; border-bottom: 2px solid var(--rule); border-radius: 0;
+  background: transparent; padding: 4px 0; width: 100%;
+  font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 30px; color: var(--ink);
+}
+.tf-titre input:focus { outline: none; border-bottom-color: var(--accent); }
+
+/* Boutons radio en pastilles jointes (etat, priorite). */
+.tf-segment { border: 0; padding: 0; margin: 0; display: inline-flex; flex-wrap: wrap; gap: 0; }
+.tf-segment legend.tf-label { display: block; width: 100%; margin-bottom: 6px; float: left; }
+.tf-segment input { position: absolute; opacity: 0; pointer-events: none; }
+.tf-segment label {
+  border: 1px solid var(--rule); background: var(--surface); color: var(--ink);
+  padding: 9px 14px; min-height: 40px; display: inline-flex; align-items: center;
+  cursor: pointer; font-size: 14px; margin: 0 0 0 -1px;
+}
+.tf-segment label:first-of-type { border-radius: 999px 0 0 999px; margin-left: 0; }
+.tf-segment label:last-of-type { border-radius: 0 999px 999px 0; }
+.tf-segment input:checked + label { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.tf-segment input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tf-priorite { display: flex; }
+.tf-priorite label { flex: 1; justify-content: center; }
+.tf-priorite label.haute { color: var(--alert); }
+.tf-priorite input:checked + label.haute { background: var(--alert); border-color: var(--alert); color: #fff; }
+
+.tf-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.tf-cols-bas { margin-top: 20px; }
+.tf-main, .tf-cote { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.tf-main > .card, .tf-cote > .card, .tf-cote > .plus-options { margin: 0; }
+.tf-quand h2, .tf-h2 { font-family: "Bricolage Grotesque", sans-serif; font-size: 18px; margin: 0 0 12px; font-weight: 600; }
+.tf-notes { margin: 0; }
+.tf-label { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+
+.tf-pastilles { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.tf-pastille {
+  border: 1px solid var(--rule); background: var(--surface); color: var(--ink);
+  border-radius: 10px; padding: 8px 14px; min-height: 40px; cursor: pointer; font: inherit; font-size: 14px;
+}
+.tf-pastille[aria-pressed="true"] {
+  border: 2px solid var(--accent); padding: 7px 13px; font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+.tf-duree .field { margin-bottom: 8px; max-width: 260px; }
+.tf-duree .field label { font-size: 13px; color: var(--muted); font-weight: 400; }
+/* 3.8.4 : case libre au bout de la rangee, de la taille d'une pastille. */
+.tf-pastilles input.tf-pastille-libre {
+  width: 120px; min-height: 40px; padding: 8px 12px; margin: 0;
+  border: 1px dashed var(--rule); border-radius: 10px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; text-align: center;
+}
+.tf-pastilles input.tf-pastille-libre:focus { border-style: solid; }
+.tf-pastilles input.tf-pastille-libre.perso {
+  border: 2px solid var(--accent); padding: 7px 11px; font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+.tf-pastilles input.tf-pastille-libre:invalid { border: 2px solid var(--alert); }
+.tf-duree-hint { margin: -4px 0 8px; }
+
+/* 3.8.5 : conges et jours feries (reglages) */
+.off-titre { font-size: 15px; margin: 20px 0 8px; }
+.off-ligne { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.off-ligne .field { margin: 0; }
+.off-liste { list-style: none; padding: 0; margin: 0 0 12px; }
+.off-liste li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px;
+  align-items: center; padding: 8px 0; border-bottom: 1px solid var(--rule);
+}
+.off-liste form { margin: 0; }
+.off-dates .hint { margin-left: 6px; }
+.off-label { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.off-ajout { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.checkline { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 4px 0 10px; }
+.load-off { color: var(--accent); font-weight: 600; }
+@media (max-width: 640px) {
+  .off-liste li { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .off-label { grid-column: 2 / 3; }
+}
+
+.tf-creneau { background: var(--surface-alt); border-radius: 10px; padding: 12px 14px; margin-top: 4px; }
+.tf-creneau-tete { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.tf-creneau-texte, .tf-mono { font-family: "IBM Plex Mono", ui-monospace, monospace; color: var(--ink); }
+.tf-creneau-barre { position: relative; height: 22px; margin-top: 8px; background: var(--surface); border: 1px solid var(--rule); border-radius: 7px; overflow: hidden; }
+.tf-creneau-barre span {
+  position: absolute; top: 0; bottom: 0; border-left: 3px solid var(--accent);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 28%, var(--surface)) 0 6px, color-mix(in srgb, var(--accent) 12%, var(--surface)) 6px 12px);
+}
+.tf-creneau-heures { display: flex; justify-content: space-between; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+.tf-repousser { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.tf-repousser .tf-label { margin: 0 4px 0 0; color: var(--muted); font-weight: 500; }
+.tf-repousser-libre { display: inline-flex; gap: 6px; align-items: center; }
+.tf-repousser-libre input { width: 70px; }
+.tf-repousser .hint { flex-basis: 100%; margin: 4px 0 0; }
+
+/* Chronometre : carte a la couleur d'accent, chiffres en grand. */
+.tf-chrono { background: var(--accent); color: var(--on-accent); border-radius: 12px; padding: 18px 20px; box-shadow: var(--shadow); }
+.tf-chrono-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12.5px; opacity: .85; }
+.tf-chrono-tete h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; font-family: inherit; }
+.tf-chrono-temps { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 40px; font-weight: 500; margin: 6px 0 12px; font-variant-numeric: tabular-nums; }
+.tf-chrono-btn {
+  width: 100%; min-height: 48px; border: 0; border-radius: 10px; cursor: pointer;
+  background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; font-size: 15px;
+}
+.tf-chrono-btn.arret { background: var(--warn); color: #fff; }
+.tf-chrono-total { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; font-size: 13px; }
+.tf-chrono .tf-mono { color: inherit; }
+.tf-chrono-jauge { height: 6px; border-radius: 3px; margin-top: 6px; background: rgba(255,255,255,.22); overflow: hidden; }
+.tf-chrono-jauge span { display: block; height: 100%; background: var(--on-accent); }
+.tf-creneaux { list-style: none; margin: 12px 0 0; padding: 0; font-size: 12.5px; }
+.tf-creneaux li { display: flex; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.18); }
+.tf-creneaux li > span:first-child { flex: 1; min-width: 0; }
+.tf-lien { background: none; border: 0; color: inherit; cursor: pointer; font-size: 18px; line-height: 1; padding: 4px 6px; min-width: 32px; min-height: 32px; opacity: .8; }
+.tf-lien:hover { opacity: 1; }
+.tf-manuel { margin-top: 10px; font-size: 13px; }
+.tf-manuel summary { cursor: pointer; text-decoration: underline; }
+.tf-manuel-champs { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin: 10px 0; }
+.tf-manuel-champs input { min-height: 36px; padding: 6px 8px; }
+.tf-manuel .hint { color: inherit; opacity: .8; }
+
+.tf-quoi .field { margin-bottom: 12px; }
+.tf-cote .plus-options { background: var(--surface); }
+
+.tf-termine {
+  display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 6px 0 14px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface));
+  border-radius: 10px; padding: 12px 16px;
+}
+.tf-termine .field { margin: 0; display: flex; gap: 8px; align-items: center; }
+.tf-termine .field label { margin: 0; white-space: nowrap; }
+.tf-termine-duree { flex: 1 1 auto; }
+.tf-termine select { width: auto; min-width: 120px; }
+.tf-termine .btn { margin-left: auto; }
+.tf-supprimer { margin: 0; }
+
+/* Barre du bas : collee au bas de l'ecran, au-dessus du contenu. */
+.tf-barre {
+  position: sticky; bottom: 0; z-index: 25; margin: 24px -24px -80px; padding: 12px 24px;
+  background: var(--surface); border-top: 1px solid var(--rule); box-shadow: 0 -4px 14px rgba(23,33,43,.06);
+}
+.tf-barre-in { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.tf-barre-note { flex: 1 1 220px; margin: 0; }
+.btn-contour { background: var(--surface); border: 2px solid var(--accent); color: var(--ink); font-weight: 600; }
+.tf-fin { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--rule); }
+.tf-fin .field { margin: 0; }
+.tf-fin .field label { font-weight: 600; }
+.tf-fin .hint { flex: 1 1 200px; margin: 0 0 10px; }
+.tf-fin-actions { display: flex; gap: 8px; margin-left: auto; }
+
+@media (max-width: 1240px) { .tf-barre-in { padding-right: 60px; } }
+@media (max-width: 880px) {
+  .tf-cols { grid-template-columns: minmax(0, 1fr); }
+  /* Au telephone, le chronometre passe juste sous le titre. */
+  .tf-cols:not(.tf-cols-bas) .tf-cote { display: contents; }
+  .tf-cols:not(.tf-cols-bas) { display: flex; flex-direction: column; align-items: stretch; }
+  .tf-chrono { order: -1; }
+}
+@media (max-width: 700px) {
+  .tf-titre input { font-size: 24px; }
+  .tf-barre { bottom: 58px; margin: 18px -14px -76px; padding: 10px 14px; }
+  .tf-barre-in { padding-right: 0; }
+  .tf-barre-note, .tf-barre-in > .btn-ghost { display: none; }
+  .tf-barre-in { flex-wrap: nowrap; }
+  .tf-barre-in .btn { flex: 1 1 auto; justify-content: center; }
+  /* Le « + » flottant couvrirait les boutons : inutile sur cette page. */
+  body:has(.tf-barre) .topbar-end .btn-primary { display: none; }
+}

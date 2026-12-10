@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}{{ _("Recherche - Taskflow") }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ _("Recherche") }}</h1>
+    {% if q %}
+    <p>{{ _("{0} tache(s) pour &laquo; {1} &raquo;", (tasks | length), (q)) }}</p>
+    {% endif %}
+  </div>
+</div>
+
+<form class="searchpage" method="get" action="/search">
+  <input type="text" name="q" value="{{ q }}" autofocus
+         placeholder="{{ _("Intitule, note, type...") }}">
+  <button class="btn btn-primary" type="submit">{{ _("Chercher") }}</button>
+</form>
+
+{% if too_short %}
+<p class="empty">{{ _("Deux caracteres au minimum.") }}</p>
+
+{% elif q %}
+  {% if tasks %}
+  <div class="card">
+    <div class="card-head"><h2>{{ _("Taches") }}</h2><span class="dur">{{ tasks | length }}</span></div>
+    <ul class="tasklist">
+      {% for t in tasks %}{{ m.task_row(t, "/search?q=" ~ q) }}{% endfor %}
+    </ul>
+  </div>
+  {% else %}
+  <p class="empty">{{ _("Rien trouve. La recherche porte sur les intitules, les notes et les types.") }}</p>
+  {% endif %}
+
+{% else %}
+<p class="empty">{{ _("Cherche dans les intitules de taches, les notes et les types. Les taches terminees sont incluses : c'est la facon de retrouver ce que tu as deja fait.") }}</p>
+{% endif %}
+{% endblock %}

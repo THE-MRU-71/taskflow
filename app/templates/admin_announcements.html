@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Annonces - Taskflow") }}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+
+{# Panneau reserve au compte ADMIN_EMAIL (voir admin_user dans main.py).
+   Le journal technique est ecrit pour l'administrateur ; ce qui est publie
+   ici est lu par tout le monde. D'ou les cases decochees par defaut et les
+   textes modifiables : rien ne part sans avoir ete choisi et relu. #}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">{{ _("Administration") }}</span>
+    <h1>{{ _("Annoncer les nouveautes") }}</h1>
+    <p>{{ _("Choisis ce que les utilisateurs verront de la derniere mise a jour.") }}</p>
+  </div>
+</div>
+
+{% if flash %}
+<div class="notice{% if flash.kind == 'error' %} error{% endif %}">{{ flash.message }}</div>
+{% endif %}
+
+{# 2.8 : message libre a tous les comptes, en bandeau et/ou par mail. #}
+<form method="post" action="/admin/messages" class="card announce-form" id="message"
+      data-confirm="{{ _("Envoyer ce message a {0} compte(s) ?", nb_destinataires) }}">{{ csrf_input(request) }}
+  <div class="card-head">
+    <div><span class="eyebrow">{{ _("A tous les comptes") }}</span>
+    <h2>{{ _("Ecrire un message") }}</h2></div>
+  </div>
+  <p class="hint">{{ _("Pour une information sur le service ou un appel aux retours. Chaque compte le lit dans sa langue : la version anglaise part aux comptes en anglais (sinon, ils recoivent le francais).") }}</p>
+  <div class="row">
+    <div class="field">
+      <label for="m-title">{{ _("Titre") }}</label>
+      <input type="text" id="m-title" name="title" maxlength="200" required value="{{ modele.title }}">
+    </div>
+    <div class="field">
+      <label for="m-title-en">{{ _("Titre en anglais (facultatif)") }}</label>
+      <input type="text" id="m-title-en" name="title_en" maxlength="200" value="{{ modele.title_en }}">
+    </div>
+  </div>
+  <div class="row">
+    <div class="field">
+      <label for="m-body">{{ _("Message") }}</label>
+      <textarea id="m-body" name="body" rows="5" maxlength="4000" required>{{ modele.body }}</textarea>
+      <p class="hint">{{ _("Une ligne vide separe deux paragraphes.") }}</p>
+    </div>
+    <div class="field">
+      <label for="m-body-en">{{ _("Message en anglais (facultatif)") }}</label>
+      <textarea id="m-body-en" name="body_en" rows="5" maxlength="4000">{{ modele.body_en }}</textarea>
+    </div>
+  </div>
+  <div class="field">
+    <label class="check"><input type="checkbox" name="banner" value="1" checked>
+      <span>{{ _("Bandeau dans l'application (vu une fois, a la prochaine visite)") }}</span></label>
+    <label class="check"><input type="checkbox" name="mail" value="1" {{ 'disabled' if prochain_mail }}>
+      <span>{{ _("Mail a {0} compte(s) confirme(s)", nb_destinataires) }}
+      {% if prochain_mail %}<span class="hint">{{ _("-- un seul mail par mois : prochain possible le {0}", (prochain_mail | dt)) }}</span>{% endif %}</span></label>
+    <label class="check"><input type="checkbox" name="feedback" value="1" checked>
+      <span>{{ _("Bouton « Donner mon avis » vers le formulaire de retour") }}</span></label>
+  </div>
+  <div class="actions spaced"><button class="btn btn-primary" type="submit">{{ _("Envoyer le message") }}</button></div>
+</form>
+
+{% if pending %}
+<form method="post" action="/admin/annonces/publier" class="card announce-form">{{ csrf_input(request) }}
+  <input type="hidden" name="version" value="{{ cover_version }}">
+  <div class="card-head">
+    <h2>
+      {% if pending | length == 1 %}{{ _("Version {0}", (pending[0].version | version)) }}
+      {% else %}{{ _("{0} versions depuis la derniere annonce", (pending | length)) }}{% endif %}
+    </h2>
+  </div>
+  <p class="hint">
+    {{ _("Coche les changements qui comptent pour les utilisateurs et reformule-les si besoin : le journal est ecrit pour toi, pas pour eux. Rien n'est coche d'office.") }}
+  </p>
+
+  <div class="field spaced">
+    <label for="title">{{ _("Titre du bandeau") }}</label>
+    <input type="text" id="title" name="title" maxlength="200" value="{{ default_title }}">
+  </div>
+
+  {% set n = namespace(i=0) %}
+  {% for v in pending %}
+  <div class="announce-version">
+    <span class="eyebrow">{{ _("Version {0} du {1}", (v.version | version), (v.date)) }}</span>
+    {% set section = namespace(nom=None) %}
+    {% for it in v["items"] %}
+      {% if it.section != section.nom %}
+        {% set section.nom = it.section %}
+        {% if it.section %}<p class="announce-section">{{ it.section }}</p>{% endif %}
+      {% endif %}
+      <div class="announce-item">
+        <input type="checkbox" id="item_on_{{ n.i }}" name="item_on_{{ n.i }}" value="1"
+               aria-label="{{ _("Inclure ce point") }}">
+        <textarea name="item_text_{{ n.i }}" rows="3" maxlength="400"
+                  aria-label="{{ _('Texte du point') }}">{{ it.text }}</textarea>
+      </div>
+      {% set n.i = n.i + 1 %}
+    {% else %}
+      <p class="hint">{{ _("Aucun point lisible dans cette version.") }}</p>
+    {% endfor %}
+  </div>
+  {% endfor %}
+
+  <div class="field spaced">
+    <label for="extra">{{ _("Points en plus, un par ligne (facultatif)") }}</label>
+    <textarea id="extra" name="extra" rows="3" maxlength="2000"
+              placeholder="{{ _('Ex. : Tu peux maintenant reinitialiser ton mot de passe toi-meme.') }}"></textarea>
+  </div>
+
+  <div class="actions spaced">
+    <button class="btn btn-primary" type="submit">{{ _("Publier l'annonce") }}</button>
+  </div>
+  <p class="hint">
+    {{ _("Chaque compte la verra une fois, en haut de la premiere page qu'il ouvre, et la refermera d'un clic. Les comptes crees apres la publication ne la verront pas.") }}
+  </p>
+</form>
+
+<form method="post" action="/admin/annonces/ignorer" class="card"
+      data-confirm="{{ _("Marquer ces versions comme traitees, sans rien montrer aux utilisateurs ?") }}">{{ csrf_input(request) }}
+  <input type="hidden" name="version" value="{{ cover_version }}">
+  <div class="card-head"><h2>{{ _("Rien a annoncer ?") }}</h2></div>
+  <p class="hint">
+    {{ _("Pour une mise a jour invisible cote utilisateur (correctifs internes, securite) : les versions sont marquees traitees et ne sont plus proposees.") }}
+  </p>
+  <div class="actions spaced">
+    <button class="btn" type="submit">{{ _("Ignorer ces versions") }}</button>
+  </div>
+</form>
+{% else %}
+<div class="card empty">
+  <p class="hint">
+    {{ _("Rien en attente : toutes les versions du journal ont ete annoncees ou ignorees. La prochaine installation qui ajoute une version la fera apparaitre ici.") }}
+  </p>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("Annonces precedentes") }}</h2></div>
+  {% if history %}
+  <table class="kv prose">
+    {% for a in history %}
+    <tr>
+      <td>
+        {{ a.created_at | dt }}<br>
+        {% if a.kind == "message" %}<span class="tag">{{ _("message") }}</span>
+        {% else %}<span class="tag">{{ a.version | version }}</span>{% endif %}
+      </td>
+      <td>
+        {% if a.status == "published" %}
+          <strong>{{ a.title }}</strong>
+          {% if a.kind == "message" %}
+          {% for p in a["items"] %}<p class="announce-par">{{ p }}</p>{% endfor %}
+          <p class="hint">
+            {% if a.title_en %}{{ _("Version anglaise : « {0} ».", a.title_en) }} {% endif %}
+            {% if a.mailed_count > 0 %}{{ _("{0} mail(s) envoye(s).", a.mailed_count) }}
+            {% elif a.mailed_count == -1 %}{{ _("Mails en cours d'envoi.") }}
+            {% elif a.mailed_count == -2 %}{{ _("Aucun mail n'est parti : voir le journal du service.") }}{% endif %}
+            {% if not a.banner %}{{ _("Sans bandeau.") }}{% endif %}
+          </p>
+          {% else %}
+          <ul class="announce-list">{% for p in a["items"] %}<li>{{ p }}</li>{% endfor %}</ul>
+          {% endif %}
+          {% set s = stats.vues.get(a.id) %}
+          <p class="hint">
+            {% if s and s.concernes %}{{ _("Vue par {0} compte(s) sur {1} concerne(s).", (s.vues), (s.concernes)) }}
+            {% else %}{{ _("Aucun compte concerne pour l'instant.") }}{% endif %}
+          </p>
+          <form method="post" action="/admin/annonces/{{ a.id }}/retirer"
+                data-confirm="{{ _("Retirer cette annonce ? Ceux qui ne l'ont pas vue ne la verront pas.") }}">{{ csrf_input(request) }}
+            <button class="btn btn-sm" type="submit">{{ _("Retirer") }}</button>
+          </form>
+        {% elif a.status == "skipped" %}
+          <span class="hint">{{ _("Ignoree : rien n'a ete montre.") }}</span>
+        {% else %}
+          <strong>{{ a.title }}</strong> <span class="hint">{{ _("(retiree)") }}</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="hint">{{ _("Aucune annonce pour l'instant.") }}</p>
+  {% endif %}
+  <p class="hint spaced">{{ _("{0} compte(s) sur cette instance.", (stats.comptes)) }}</p>
+</div>
+{% endblock %}

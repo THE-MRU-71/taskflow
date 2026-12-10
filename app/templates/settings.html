@@ -1,0 +1,731 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}{{ _("Reglages - Taskflow") }}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ _("Reglages") }}</h1><p>{{ _("Compte : {0}", (user.email)) }}</p></div>
+</div>
+
+{% if flash %}
+<div class="notice{% if flash.kind == 'error' %} error{% elif flash.kind == 'info' %} info{% endif %}">{{ flash.message }}</div>
+{% elif saved %}
+<div class="notice">{{ _("Modifications enregistrees.") }}</div>
+{% endif %}
+
+<nav class="subtabs" aria-label="{{ _("Sections des reglages") }}">
+  <button type="button" data-onglet="personnalisation">{{ _("Personnalisation") }}</button>
+  <button type="button" data-onglet="notifications">{{ _("Notifications et agenda") }}</button>
+  <button type="button" data-onglet="compte">{{ _("Compte") }}</button>
+  <button type="button" data-onglet="apropos">{{ _("A propos") }}</button>
+  {% if journal %}<button type="button" data-onglet="changelog">{{ _("Change log") }}</button>{% endif %}
+</nav>
+
+<section class="subpanel" data-panel="personnalisation" aria-label="{{ _("Personnalisation") }}">
+<div class="card">
+  <div class="switchrow">
+    <div>
+      <strong>{{ _("Langue") }} / Language</strong>
+      <span class="hint">{{ _("Celle de l'interface et des mails que tu recois.") }}</span>
+    </div>
+    {% include "_lang.html" %}
+  </div>
+</div>
+<div class="card">
+  <div class="card-head"><h2>{{ _("Sur tes appareils") }}</h2></div>
+  <p class="hint">
+    {{ _("Installe Taskflow comme une application : une icone sur l'ecran d'accueil, et une fenetre a lui, sans barre d'adresse.") }}
+  </p>
+  <div class="actions spaced">
+    <button class="btn btn-primary btn-sm" type="button" data-install-button hidden>{{ _("Installer Taskflow") }}</button>
+  </div>
+  <p class="hint" data-install-done hidden>{{ _("<strong>Taskflow est installe sur cet appareil.</strong>") }}</p>
+  <p class="hint" data-install-manual>
+    {{ _("Sur iPhone et iPad (Safari) : bouton <strong>Partager</strong>, puis <strong>Sur l'ecran d'accueil</strong>. Sur Android et ordinateur : menu du navigateur, puis <strong>Installer l'application</strong> (le bouton ci-dessus apparait quand le navigateur le permet).") }}
+  </p>
+  <p class="hint spaced">
+    {{ _("Sur ordinateur, appuie sur <kbd>?</kbd> pour voir les raccourcis clavier (<kbd>n</kbd> nouvelle tache, <kbd>/</kbd> chercher...).") }}
+  </p>
+</div>
+<div class="card">
+  <div class="card-head"><h2>{{ _("Apparence") }}</h2></div>
+  <p class="hint">
+    {{ _("Enregistre sur ton compte, pas dans ce navigateur : tu retrouves le meme reglage sur ton telephone.") }}
+  </p>
+  <form method="post" action="/settings">{{ csrf_input(request) }}
+    {# Les autres champs du formulaire de reglages sont absents ici : ce
+       formulaire n'envoie que l'apparence, et le serveur laisse intact ce
+       qu'il ne recoit pas... sauf pour les cases a cocher. On repasse donc
+       les valeurs en cours en champs caches, sinon enregistrer une couleur
+       couperait les rappels. #}
+    <input type="hidden" name="email_reminders" value="{{ 'on' if user.email_reminders else 'off' }}">
+    <input type="hidden" name="digest_enabled" value="{{ 'on' if user.digest_enabled else 'off' }}">
+    <input type="hidden" name="reminder_days_before" value="{{ user.reminder_days_before }}">
+    <input type="hidden" name="reminder_every_days" value="{{ user.reminder_every_days }}">
+    <input type="hidden" name="reminder_time" value="{{ user.reminder_time_str }}">
+    <input type="hidden" name="digest_time" value="{{ user.digest_time_str }}">
+    <input type="hidden" name="daily_capacity_minutes" value="{{ user.daily_capacity_minutes }}">
+    {% for i in range(7) %}
+      {% if user.work_days[i] == '1' %}<input type="hidden" name="work_days" value="{{ i }}">{% endif %}
+    {% endfor %}
+
+    <div class="field">
+      <label for="theme">{{ _("Theme") }}</label>
+      <select id="theme" name="theme">
+        {% for code, libelle in themes %}
+        <option value="{{ code }}" {{ 'selected' if user.theme == code }}>{{ _(libelle) }}</option>
+        {% endfor %}
+      </select>
+      <p class="hint">{{ _("« Comme mon systeme » bascule tout seul le soir si ton telephone ou ton ordinateur le fait.") }}</p>
+    </div>
+
+    <div class="field">
+      <label>{{ _("Couleur") }}</label>
+      <div class="accent-choices">
+        {% for code, nom in accents %}
+        <input type="radio" id="accent_{{ loop.index }}" name="accent" value="{{ code }}"
+               {{ 'checked' if user.accent == code }}>
+        <label for="accent_{{ loop.index }}" style="background: {{ code }}"
+               title="{{ _(nom) }}"></label>
+        {% endfor %}
+      </div>
+      <p class="hint">{{ _("Boutons, liens actifs et barres de charge la reprennent.") }}</p>
+    </div>
+
+    <div class="actions"><button class="btn btn-primary" type="submit">{{ _("Enregistrer l'apparence") }}</button></div>
+  </form>
+</div>
+<div class="card">
+  <div class="card-head">
+    <h2>{{ _("Categories") }}</h2>
+    <span class="dur">{{ categories | length }}</span>
+  </div>
+
+  {% if categories %}
+  <ul class="catlist">
+    {% for c in categories %}
+    <li>
+      <div class="catline">
+      <form method="post" action="/categories/{{ c.id }}/edit" class="catrow">{{ csrf_input(request) }}
+        <input type="color" name="color" value="{{ c.color }}" title="{{ _("Couleur") }}">
+        <input type="text" name="name" value="{{ c.name }}" maxlength="80" required>
+        <span class="dur">{{ _("{0} tache(s)", (task_counts.get(c.id, 0))) }}</span>
+        <button class="btn btn-sm" type="submit">{{ _("Enregistrer") }}</button>
+      </form>
+      <form method="post" action="/categories/{{ c.id }}/delete"
+            data-confirm="{{ _("Supprimer la categorie « {0} » ? Les {1} tache(s) concernees sont conservees et passent sans categorie.", (c.name), (task_counts.get(c.id, 0))) }}">{{ csrf_input(request) }}
+        <button class="btn btn-sm btn-danger" type="submit" title="{{ _("Supprimer") }}">{{ _("Supprimer") }}</button>
+      </form>
+      </div>
+
+      <details class="fields" {{ 'open' if c.fields }}>
+        <summary>{{ _("Champs demandes a la creation d'une tache ({0})", (c.fields | length)) }}</summary>
+
+        {% for f in c.fields %}
+        <form method="post" action="/fields/{{ f.id }}/edit" class="fieldrow">{{ csrf_input(request) }}
+          <input type="text" name="label" value="{{ f.label }}" maxlength="80" required
+                 placeholder="{{ _("Nom du champ") }}">
+          <select name="role">
+            {% for value, text in role_labels.items() %}
+            <option value="{{ value }}" {{ 'selected' if f.role == value }}>{{ _(text) }}</option>
+            {% endfor %}
+          </select>
+          <textarea name="options" rows="{{ [f.choices | length, 2] | max }}"
+                    placeholder="{{ _('Une valeur par ligne. Vide = saisie libre.') }}">{{ f.options }}</textarea>
+          <div class="fieldrow-actions">
+            <button class="btn btn-sm" type="submit">{{ _("Enregistrer") }}</button>
+            <button class="btn btn-sm btn-danger" type="submit"
+                    formaction="/fields/{{ f.id }}/delete"
+                    formnovalidate
+                    data-confirm="{{ _("Supprimer le champ « {0} » ? Les valeurs deja saisies sur les taches seront perdues.", (f.label)) }}">{{ _("Supprimer") }}</button>
+          </div>
+        </form>
+        {% endfor %}
+
+        <form method="post" action="/categories/{{ c.id }}/fields/new" class="fieldrow new">{{ csrf_input(request) }}
+          <input type="text" name="label" maxlength="80" required
+                 placeholder="{{ _("ex. Type de prestation") }}">
+          <select name="role">
+            {% for value, text in role_labels.items() %}
+            <option value="{{ value }}">{{ _(text) }}</option>
+            {% endfor %}
+          </select>
+          <textarea name="options" rows="2"
+                    placeholder="{{ _('Une option par ligne, ou separees par des virgules') }}"></textarea>
+          <div class="fieldrow-actions">
+            <button class="btn btn-sm btn-primary" type="submit">{{ _("Ajouter le champ") }}</button>
+          </div>
+        </form>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <p class="hint">
+    {{ _("Un champ « Type » sert de point de reference a l'estimation : Taskflow apprend separement le temps que prend un blind et celui que prend un meuble. Un champ « Quantite » multiplie ce temps. Les autres champs sont juste stockes et rappeles dans le mail.") }}
+  </p>
+  {% else %}
+  <p class="empty">{{ _("Aucune categorie pour l'instant.") }}</p>
+  {% endif %}
+
+  <form method="post" action="/categories/new" class="catrow" style="margin-top:16px; padding-top:16px; border-top:1px solid var(--rule)">{{ csrf_input(request) }}
+    <input type="color" name="color" value="#3C5A9A" title="{{ _("Couleur") }}">
+    <input type="text" name="name" placeholder="{{ _("Nom de la nouvelle categorie") }}" maxlength="80" required>
+    <button class="btn btn-primary btn-sm" type="submit">{{ _("Ajouter") }}</button>
+  </form>
+
+  <p class="hint">
+    {{ _("Renommer une categorie ne casse pas l'historique : les taches sont liees par identifiant, donc les durees deja apprises restent rattachees.") }}
+  </p>
+</div>
+<div class="card">
+  <div class="card-head"><h2>{{ _("Rappels et capacite") }}</h2></div>
+  <form method="post" action="/settings">{{ csrf_input(request) }}
+    <div class="switchrow" data-tour="set-mails">
+      <div>
+        {{ _("<strong>Rappels par mail</strong>") }}
+        <span class="hint">{{ _("Un mail avant chaque echeance, puis des relances.") }}</span>
+      </div>
+      {{ m.switch("email_reminders", user.email_reminders) }}
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="reminder_days_before">{{ _("Premier rappel (jours avant l'echeance)") }}</label>
+        <input type="number" id="reminder_days_before" name="reminder_days_before"
+               min="0" max="30" value="{{ user.reminder_days_before }}">
+        <p class="hint">{{ _("0 = le jour meme.") }}</p>
+      </div>
+      <div class="field">
+        <label for="reminder_time">{{ _("Heure d'envoi") }}</label>
+        <input type="time" id="reminder_time" name="reminder_time"
+               value="{{ user.reminder_time_str }}">
+        <p class="hint">{{ _("Precision de {0} min : c'est l'intervalle de passage du planificateur.", (15)) }}</p>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="reminder_every_days">{{ _("Ensuite, relancer") }}</label>
+        <select id="reminder_every_days" name="reminder_every_days">
+          {% for days in reminder_frequencies %}
+          <option value="{{ days }}" {{ 'selected' if user.reminder_every_days == days }}>{{ frequency_label(days) }}</option>
+          {% endfor %}
+          <option value="custom" {{ 'selected' if user.reminder_every_days not in reminder_frequencies }}>{{ _("Autre...") }}</option>
+        </select>
+        <input type="number" name="reminder_every_days_custom" id="reminder_every_days_custom"
+               min="1" max="90" placeholder="{{ _("tous les N jours") }}"
+               class="spaced {{ '' if user.reminder_every_days not in reminder_frequencies else 'hidden' }}"
+               value="{{ user.reminder_every_days if user.reminder_every_days not in reminder_frequencies else '' }}">
+        <p class="hint">
+          {{ _("Tant que la tache n'est pas terminee, un rappel repart {0} a {1}. Les relances s'arretent 14 jours apres l'echeance. Ce sont les valeurs par defaut : chaque tache peut definir les siennes dans son formulaire.", (frequency_label(user.reminder_every_days)), (user.reminder_time_str)) }}
+        </p>
+      </div>
+      <div class="field">
+        <div class="switchrow">
+          <div>
+            {{ _("<strong>Recap du matin</strong>") }}
+            <span class="hint">{{ _("Un seul mail par jour, au debut de la journee.") }}</span>
+          </div>
+          {{ m.switch("digest_enabled", user.digest_enabled) }}
+        </div>
+        <label for="digest_time" class="spaced">{{ _("Heure du recap") }}</label>
+        <input type="time" id="digest_time" name="digest_time"
+               value="{{ user.digest_time_str }}">
+        <p class="hint">
+          {{ _("Un seul mail par jour, distinct des rappels ci-dessus : retard, taches du jour, activites, livraisons a sept jours et charge disponible. Rien a signaler, pas de mail --- un recap vide recu tous les matins finit par ne plus etre ouvert.") }}
+        </p>
+      </div>
+      <div class="field">
+        <label for="daily_capacity_minutes">{{ _("Capacite quotidienne (minutes)") }}</label>
+        <input type="number" id="daily_capacity_minutes" name="daily_capacity_minutes"
+               min="30" max="960" step="30" value="{{ user.daily_capacity_minutes }}">
+        <p class="hint">
+          {{ _("Sert de reference aux barres de charge et au planning. Les activites hors travail se deduisent de ce chiffre jour par jour.") }}
+        </p>
+      </div>
+      <div class="field">
+        <label>{{ _("Jours travailles") }}</label>
+        <div class="weekdays">
+          {% for code, nom in [("0","lun"),("1","mar"),("2","mer"),("3","jeu"),
+                               ("4","ven"),("5","sam"),("6","dim")] %}
+          <label class="weekday">
+            <input type="checkbox" name="work_days" value="{{ code }}"
+                   {{ 'checked' if user.work_mask[code | int] == '1' }}>
+            <span>{{ days_fr[code | int] }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <p class="hint">
+          {{ _("Un jour decoche a une capacite nulle : le planning n'y pose rien et ne proposera jamais d'y rattraper du retard.") }}
+        </p>
+      </div>
+    </div>
+
+    <script nonce="{{ csp_nonce(request) }}">
+    (function () {
+      const select = document.getElementById('reminder_every_days');
+      const custom = document.getElementById('reminder_every_days_custom');
+      select.addEventListener('change', function () {
+        custom.classList.toggle('hidden', select.value !== 'custom');
+        if (select.value === 'custom') custom.focus();
+      });
+    })();
+    </script>
+    <div class="actions"><button class="btn btn-primary" type="submit">{{ _("Enregistrer") }}</button></div>
+  </form>
+</div>
+
+<div class="card" id="jours-off">
+  <div class="card-head"><h2>{{ _("Conges et jours feries") }}</h2></div>
+  <p class="hint" style="margin-top:0">{{ _("Ces jours-la comptent comme non travailles : capacite nulle, rien n'y est planifie, et le planning ne propose pas d'y rattraper du retard.") }}</p>
+
+  <form method="post" action="/settings/jours-off/options">{{ csrf_input(request) }}
+    <div class="switchrow">
+      <div>
+        {{ _("<strong>Pas de mails pendant ces jours</strong>") }}
+        <span class="hint">{{ _("Ni rappel ni recap du matin. Les rappels en attente repartent au retour.") }}</span>
+      </div>
+      {{ m.switch("pause_mails_off", user.pause_mails_off) }}
+    </div>
+    <div class="switchrow">
+      <div>
+        {{ _("<strong>Les annoncer dans le recap du matin</strong>") }}
+        <span class="hint">{{ _("Conges, jours feries et fermeture des 7 prochains jours, pour s'organiser avant.") }}</span>
+      </div>
+      {{ m.switch("notify_days_off", user.notify_days_off) }}
+    </div>
+    <div class="actions"><button class="btn btn-sm" type="submit">{{ _("Enregistrer") }}</button></div>
+  </form>
+
+  <h3 class="off-titre">{{ _("Fermeture du bureau en fin d'annee") }}</h3>
+  <form method="post" action="/settings/jours-off/fermeture" class="off-ligne">{{ csrf_input(request) }}
+    <div class="field">
+      <label for="fermeture_debut">{{ _("Du (debut)") }}</label>
+      <input type="date" id="fermeture_debut" name="start" required value="{{ fermeture.start.isoformat() if fermeture else '' }}">
+    </div>
+    <div class="field">
+      <label for="fermeture_fin">{{ _("Au (inclus)") }}</label>
+      <input type="date" id="fermeture_fin" name="end" required value="{{ fermeture.end.isoformat() if fermeture else '' }}">
+    </div>
+    <button class="btn btn-sm" type="submit">{{ _("Enregistrer") if not fermeture else _("Modifier") }}</button>
+  </form>
+  {% if fermeture %}
+  <p class="hint">{{ _("Bureau ferme du {0} au {1} ({2} jours).", (fermeture.start | day), (fermeture.end | day), (fermeture.nb_jours)) }}</p>
+  {% endif %}
+
+  <h3 class="off-titre">{{ _("Mes conges et jours feries") }}</h3>
+  {% if jours_off %}
+  <ul class="off-liste">
+    {% for p in jours_off %}
+    <li>
+      <span class="tag">{{ {"conge": _("Conge"), "ferie": _("Jour ferie"), "fermeture": _("Fermeture")}[p.kind] }}</span>
+      <span class="off-dates">
+        {% if p.start == p.end %}{{ p.start | day }}{% else %}{{ _("du {0} au {1}", (p.start | day), (p.end | day)) }}{% endif %}
+        {% if p.yearly %}<span class="hint">{{ _("chaque annee") }}</span>{% endif %}
+      </span>
+      <span class="off-label">{{ p.label }}</span>
+      <form method="post" action="/settings/jours-off/{{ p.id }}/supprimer">{{ csrf_input(request) }}
+        <button class="btn btn-sm" type="submit" aria-label="{{ _("Supprimer") }}">&times;</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint">{{ _("Aucun conge ni jour ferie a venir.") }}</p>
+  {% endif %}
+
+  <form method="post" action="/settings/jours-off/ajouter" class="off-ajout">{{ csrf_input(request) }}
+    <div class="row">
+      <div class="field">
+        <label for="off_kind">{{ _("Type") }}</label>
+        <select id="off_kind" name="kind">
+          <option value="conge">{{ _("Conge") }}</option>
+          <option value="ferie">{{ _("Jour ferie") }}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="off_label">{{ _("Libelle (facultatif)") }}</label>
+        <input type="text" id="off_label" name="label" maxlength="80" placeholder="{{ _("ex. Vacances, Fete du Travail") }}">
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="off_debut">{{ _("Du (debut)") }}</label>
+        <input type="date" id="off_debut" name="start" required>
+      </div>
+      <div class="field">
+        <label for="off_fin">{{ _("Au (inclus, vide = un seul jour)") }}</label>
+        <input type="date" id="off_fin" name="end">
+      </div>
+    </div>
+    <label class="checkline"><input type="checkbox" name="yearly" value="1"> {{ _("Revient chaque annee a la meme date (1er mai, 25 decembre...)") }}</label>
+    <div class="actions"><button class="btn btn-primary btn-sm" type="submit">{{ _("Ajouter") }}</button></div>
+  </form>
+</div>
+</section>
+<section class="subpanel" data-panel="notifications" aria-label="{{ _("Notifications et agenda") }}">
+<div class="card">
+  <div class="card-head">
+    <h2>{{ _("Envoi des mails") }}</h2>
+    <span class="dur">{{ user.email }}</span>
+  </div>
+
+  <p class="hint">
+    {{ _("Rappels et recap partent sur <strong>{0}</strong>, l'adresse avec laquelle tu te connectes. Pour la changer, il faut passer par la personne qui heberge le service.", (user.email)) }}
+  </p>
+
+  <div class="actions">
+    <form method="post" action="/settings/test-mail">{{ csrf_input(request) }}<button class="btn" type="submit">{{ _("Envoyer un mail de test") }}</button></form>
+    <form method="post" action="/settings/run-reminders">{{ csrf_input(request) }}<button class="btn" type="submit">{{ _("Lancer les rappels maintenant") }}</button></form>
+    <form method="post" action="/settings/run-digest">{{ csrf_input(request) }}<button class="btn" type="submit">{{ _("Envoyer le recap maintenant") }}</button></form>
+  </div>
+</div>
+<div class="card">
+  <div class="card-head">
+    <h2>{{ _("Flux agenda (ICS)") }}</h2>
+    <span class="dur">{{ _("actif") if ics_url else _("inactif") }}</span>
+  </div>
+
+  <p class="hint">
+    {{ _("Abonne ton agenda a cette adresse pour voir tes echeances dans Google Agenda, Apple Calendrier, Thunderbird ou le calendrier de ton telephone. Chaque tache apparait comme un creneau dont la duree est la duree estimee.") }}
+  </p>
+
+  {% if ics_url %}
+  <div class="field">
+    <label for="ics_url">{{ _("Adresse du flux") }}</label>
+    <input type="text" id="ics_url" value="{{ ics_url }}" readonly data-select-on-click>
+    <p class="hint">
+      {{ _("Cette adresse tient lieu de mot de passe : un agenda ne sait pas se connecter, le secret est donc dans l'URL. Ne la publie pas. Le flux est en lecture seule.") }}
+    </p>
+  </div>
+  <div class="actions">
+    <form method="post" action="/settings/ics-token"
+          data-confirm="{{ _("Generer une nouvelle adresse ? Les agendas abonnes a l'ancienne cesseront de se mettre a jour.") }}">{{ csrf_input(request) }}
+      <input type="hidden" name="action" value="create">
+      <button class="btn btn-sm" type="submit">{{ _("Regenerer l'adresse") }}</button>
+    </form>
+    <form method="post" action="/settings/ics-token"
+          data-confirm="{{ _("Desactiver le flux ?") }}">{{ csrf_input(request) }}
+      <input type="hidden" name="action" value="revoke">
+      <button class="btn btn-sm btn-danger" type="submit">{{ _("Desactiver") }}</button>
+    </form>
+  </div>
+  <p class="hint">
+    {{ _("Google Agenda : « Autres agendas » &rarr; « + » &rarr; « A partir de l'URL ». Le rafraichissement cote Google peut prendre plusieurs heures : c'est une limite de leur cote, pas de Taskflow.") }}
+  </p>
+  {% else %}
+  <form method="post" action="/settings/ics-token">{{ csrf_input(request) }}
+    <input type="hidden" name="action" value="create">
+    <button class="btn btn-primary" type="submit">{{ _("Activer le flux") }}</button>
+  </form>
+  {% endif %}
+</div>
+</section>
+<section class="subpanel" data-panel="compte" aria-label="{{ _("Compte") }}">
+<div class="card">
+  <div class="card-head"><h2>{{ _("Adresse mail") }}</h2></div>
+  <p class="hint">
+    {{ _("Tu te connectes avec <strong>{0}</strong>, et c'est la que partent tes rappels. Pour la changer, un lien de confirmation est envoye a la nouvelle adresse : rien ne change tant qu'il n'est pas ouvert.", (user.email)) }}
+  </p>
+  <form method="post" action="/settings/email">{{ csrf_input(request) }}
+    <div class="row">
+      <div class="field">
+        <label for="new_email">{{ _("Nouvelle adresse") }}</label>
+        <input type="email" id="new_email" name="new_email" required autocomplete="email">
+      </div>
+      <div class="field">
+        <label for="email_password">{{ _("Mot de passe actuel") }}</label>
+        <input type="password" id="email_password" name="password" required autocomplete="current-password">
+      </div>
+    </div>
+    <div class="actions"><button class="btn" type="submit">{{ _("Envoyer le lien de confirmation") }}</button></div>
+  </form>
+</div>
+{# 3.6 : comptes externes relies. Visible si Google est configure, ou si
+   un lien existe deja (il faut pouvoir le delier meme si l'administrateur
+   a retire Google depuis). #}
+{% set _g = (user.identities | selectattr("provider", "equalto", "google") | list | first) %}
+{% if google_actif() or _g %}
+<div class="card" id="connexion">
+  <div class="card-head"><h2>{{ _("Connexion avec Google") }}</h2></div>
+  {% if _g %}
+  <p>{{ _("Relie a <strong>{0}</strong> depuis le {1}.", _g.email, _g.created_at | day) }}</p>
+  {% if user.has_password %}
+  <form method="post" action="/settings/google/delier"
+        data-confirm="{{ _("Delier Google ? Tu te connecteras avec ton adresse et ton mot de passe.") }}">{{ csrf_input(request) }}
+    <div class="actions"><button class="btn" type="submit">{{ _("Delier Google") }}</button></div>
+  </form>
+  {% else %}
+  <p class="hint">{{ _("Ton compte a ete cree avec Google : choisis un mot de passe (carte ci-dessous) avant de pouvoir delier Google.") }}</p>
+  {% endif %}
+  {% else %}
+  <p class="hint">{{ _("Relie ton compte Google pour te connecter en un clic. Taskflow recoit seulement ton adresse, ton prenom et un identifiant : jamais ton mot de passe Google, tes mails ou tes fichiers.") }}</p>
+  <div class="actions"><a class="btn btn-google" href="/auth/google?intent=link">{% include "_google_logo.html" %}{{ _("Relier mon compte Google") }}</a></div>
+  {% endif %}
+</div>
+{% endif %}
+<div class="card">
+  <div class="card-head"><h2>{{ _("Mot de passe") }}</h2></div>
+  {% if not user.has_password %}
+  {# 3.6 : compte cree avec Google, pas de mot de passe actuel a saisir. #}
+  <p class="hint">{{ _("Ton compte a ete cree avec Google et n'a pas encore de mot de passe. Pour en choisir un, recois un lien par mail.") }}</p>
+  <form method="post" action="/settings/mot-de-passe/lien">{{ csrf_input(request) }}
+    <div class="actions"><button class="btn" type="submit">{{ _("Recevoir le lien") }}</button></div>
+  </form>
+  {% else %}
+  <form method="post" action="/settings/password">{{ csrf_input(request) }}
+    <div class="row">
+      <div class="field">
+        <label for="current">{{ _("Mot de passe actuel") }}</label>
+        <input type="password" id="current" name="current" required autocomplete="current-password">
+      </div>
+      <div class="field">
+        <label for="new">{{ _("Nouveau mot de passe") }}</label>
+        <input type="password" id="new" name="new" required minlength="8" autocomplete="new-password">
+      </div>
+    </div>
+    <div class="actions"><button class="btn" type="submit">{{ _("Changer le mot de passe") }}</button></div>
+  </form>
+  <p class="hint spaced">{{ _("Changer de mot de passe deconnecte tes autres appareils.") }}</p>
+  {% endif %}
+</div>
+<div class="card">
+  <div class="card-head"><h2>{{ _("Appareils connectes") }}</h2></div>
+  <p class="hint">
+    {{ _("Une session oubliee sur un ordinateur partage, un telephone perdu : ce bouton deconnecte tous les appareils sauf celui-ci.") }}
+  </p>
+  <form method="post" action="/settings/logout-everywhere"
+        data-confirm="{{ _("Deconnecter tous tes autres appareils ?") }}">{{ csrf_input(request) }}
+    <div class="actions spaced"><button class="btn" type="submit">{{ _("Deconnecter mes autres appareils") }}</button></div>
+  </form>
+  {# Au telephone, « Quitter » n'est pas dans la barre : la deconnexion de
+     cet appareil se fait ici. #}
+  <form method="post" action="/logout">{{ csrf_input(request) }}
+    <div class="actions spaced"><button class="btn btn-ghost" type="submit">{{ _("Se deconnecter") }}</button></div>
+  </form>
+</div>
+{% if bias %}
+<div class="card">
+  <div class="card-head"><h2>{{ _("Precision de tes estimations") }}</h2></div>
+  <p style="margin:0">
+    {{ _("Sur {0} taches : {1} estimees pour {2} reellement passees.", (bias.samples), (bias.estimated_total | minutes), (bias.actual_total | minutes)) }}
+    {% if bias.percent > 5 %}{{ _("Tu sous-estimes de {0} %.", (bias.percent)) }}
+    {% elif bias.percent < -5 %}{{ _("Tu sur-estimes de {0} %.", (-bias.percent)) }}
+    {% else %}{{ _("Tes estimations sont fiables.") }}{% endif %}
+  </p>
+</div>
+{% endif %}
+{% if storage.quota_mb %}
+<div class="card">
+  <div class="card-head"><h2>{{ _("Espace de stockage") }}</h2></div>
+  <p class="hint">
+    {{ _("Tes pieces jointes occupent {0} Mo sur les {1} Mo disponibles.", (storage.used_mb), (storage.quota_mb)) }}
+  </p>
+  <div class="progress-line">
+    <div class="progress"><div class="progress-fill{{ ' full' if storage.percent >= 100 }}" style="width: {{ storage.percent }}%"></div></div>
+    <span class="progress-pct">{{ storage.percent }} %</span>
+  </div>
+</div>
+{% endif %}
+<div class="card">
+  <div class="card-head"><h2>{{ _("Telecharger mes donnees") }}</h2></div>
+  <p class="hint">
+    {{ _("Une archive ZIP avec toutes tes taches, categories, activites, creneaux de temps et pieces jointes. Le fichier <code>donnees.json</code> se lit dans n'importe quel editeur de texte, sans outil particulier.") }}
+  </p>
+  <p class="hint spaced">
+    {{ _("A faire avant de supprimer ton compte : la suppression est definitive et il n'y a pas de corbeille.") }}
+  </p>
+  <div class="actions spaced">
+    {{ _("<a class=\"btn btn-primary\" href=\"/settings/export\">Telecharger mes donnees</a> <a class=\"btn\" href=\"/import\">Importer des taches</a>") }}
+  </div>
+</div>
+
+<div class="card danger-zone">
+  <div class="card-head"><h2>{{ _("Supprimer mon compte") }}</h2></div>
+  <p class="hint">
+    {{ _("Efface definitivement ton compte, tes taches, tes categories, tes activites, tes creneaux de temps et tes pieces jointes. <strong>Il n'y a pas de retour en arriere</strong> : personne, pas meme l'administrateur du service, ne peut restaurer un compte supprime depuis l'interface.") }}
+  </p>
+  <form method="post" action="/settings/delete-account"
+        data-confirm="{{ _("Supprimer definitivement ton compte et toutes tes donnees ?") }}">{{ csrf_input(request) }}
+    <div class="row">
+      <div class="field">
+        <label for="del_password">{{ _("Ton mot de passe") }}</label>
+        <input type="password" id="del_password" name="password" required
+               autocomplete="current-password">
+      </div>
+      <div class="field">
+        <label for="del_confirm">{{ _("Recopie <code>SUPPRIMER</code>") }}</label>
+        <input type="text" id="del_confirm" name="confirm" required
+               placeholder="{{ _("SUPPRIMER") }}" autocomplete="off">
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-danger" type="submit">{{ _("Supprimer mon compte") }}</button>
+    </div>
+  </form>
+</div>
+</section>
+<section class="subpanel" data-panel="apropos" aria-label="{{ _("A propos") }}">
+{% if is_admin(user) %}
+<div class="card">
+  <div class="card-head"><h2>{{ _("Administration") }}</h2></div>
+  <p class="hint">
+    {{ _("Visible uniquement du compte administrateur. Version installee : <strong>{0}</strong>.", (update_info.installed | version if update_info.installed else _("inconnue"))) }}
+    {% if update_info.newer %}{{ _("<br><strong>Mise a jour disponible : {0}.</strong>", (update_info.newer | version)) }}{% endif %}
+  </p>
+  <div class="actions spaced">
+    {{ _("<a class=\"btn {0} btn-sm\" href=\"/admin/mise-a-jour\">Mettre a jour</a> <a class=\"btn btn-sm\" href=\"/admin/annonces\">Annoncer les nouveautes</a>", ('btn-primary' if update_info.newer else '')) }}
+    {{ _("<a class=\"btn {0} btn-sm\" href=\"/admin/candidatures\">Candidatures ({1})</a>", ('btn-primary' if candidatures_en_attente else ''), candidatures_en_attente) }}
+    {{ _("<a class=\"btn btn-sm\" href=\"/admin/designer\">Designer</a>") }}
+    {{ _("<a class=\"btn btn-sm\" href=\"/configuration/mails\">Envoi des mails</a>") }}
+  </div>
+</div>
+{% endif %}
+{% if ip_diag %}
+<div class="card">
+  <div class="card-head"><h2>{{ _("Diagnostic : adresse des visiteurs") }}</h2></div>
+  <p class="hint">
+    {{ _("Visible uniquement du compte administrateur. Rien n'est enregistre : c'est ta propre adresse, telle que le serveur la voit a l'instant.") }}
+  </p>
+  <table class="kv prose">
+    <tr><td>{{ _("Adresse retenue") }}</td><td><code>{{ ip_diag.ip }}</code></td></tr>
+    <tr><td>{{ _("Origine") }}</td><td>
+      {% if ip_diag.source == "cloudflare" %}{{ _("en-tete {0} (tunnel sur une autre machine)", (ip_diag.header)) }}
+      {% elif ip_diag.source == "directe" %}{{ _("connexion directe (adresse publique, deja corrigee par uvicorn ou acces direct)") }}
+      {% else %}{{ _("adresse interne, sans en-tete {0}", (ip_diag.header)) }}{% endif %}
+    </td></tr>
+    <tr><td>{{ _("Connexion recue de") }}</td><td><code>{{ ip_diag.peer }}</code></td></tr>
+    <tr><td>{{ _("En-tete {0}", (ip_diag.header)) }}</td><td>{{ _("present") if ip_diag.header_present else _("absent") }}</td></tr>
+    <tr><td>{{ _("Limites par adresse IP") }}</td><td>
+      {% if ip_diag.limits_by_ip %}{{ _("actives") }}{% else %}{{ _("inactives (seules les limites par compte s'appliquent)") }}{% endif %}
+    </td></tr>
+  </table>
+  <p class="hint spaced">
+    {{ _("Depuis Internet, l'adresse retenue doit etre ton IP publique. Si elle commence par 10., 172.16-31., 192.168. ou 127., Taskflow ne voit que le tunnel : la protection des comptes reste active, mais pas la limite d'inscriptions par adresse.") }}
+  </p>
+</div>
+{% endif %}
+<div class="card">
+  <div class="card-head"><h2>{{ _("Presentation de l'outil") }}</h2></div>
+  <p class="hint">
+    {{ _("Le recapitulatif affiche a ta premiere connexion : ce que fait chaque page, et comment fonctionne l'estimation qui apprend.") }}
+  </p>
+  <div class="actions spaced">
+    <form method="post" action="/settings/show-onboarding">{{ csrf_input(request) }}
+      <button class="btn btn-sm" type="submit">{{ _("Revoir la presentation") }}</button>
+    </form>
+    <button class="btn btn-sm" type="button" data-tour-start>
+      {{ _("Refaire la visite guidee") }}
+    </button>
+    <form method="post" action="/settings/send-welcome">{{ csrf_input(request) }}
+      <button class="btn btn-sm" type="submit">{{ _("Me l'envoyer par mail") }}</button>
+    </form>
+  </div>
+  <p class="hint">
+    {{ _("Le mail part normalement a l'inscription. Ce bouton sert a le recevoir a nouveau, ou a le recuperer si le serveur mail n'etait pas encore en place ce jour-la.") }}
+  </p>
+</div>
+<div class="card feedback">
+  <div class="card-head"><h2>{{ _("Un retour, une idee, un bug") }}</h2></div>
+  <p class="hint">
+    {{ _("Ce message part directement a la personne qui heberge le service, avec ton adresse pour qu'elle puisse te repondre. Dis ce qui te manque, ce qui t'agace, ou ce qui ne marche pas.") }}
+  </p>
+  <form method="post" action="/feedback">{{ csrf_input(request) }}
+    <div class="field">
+      <textarea name="message" id="retour" required maxlength="4000" rows="{{ 9 if retour_prerempli else 5 }}"
+                {{ 'autofocus' if retour_prerempli }}
+                placeholder="{{ _('Ce serait bien de pouvoir...') }}">{{ retour_prerempli }}</textarea>
+    </div>
+    <div class="actions"><button class="btn btn-primary" type="submit">{{ _("Envoyer") }}</button></div>
+  </form>
+</div>
+</section>
+{% if journal %}
+<section class="subpanel" data-panel="changelog" aria-label="{{ _("Change log") }}">
+<div class="card">
+  <div class="card-head"><h2>{{ _("Change log") }}</h2></div>
+  <p class="hint">
+    {{ _("Visible uniquement du compte administrateur. Ce que chaque version a apporte, en bref ; le detail complet se deplie sous chacune. Source : CHANGELOG.md sur le serveur.") }}
+  </p>
+  <ol class="journal">
+    {% for v in journal %}
+    <li{% if loop.first %} class="courante"{% endif %}>
+      <div class="journal-tete">
+        <strong>{{ v.version | version }}</strong>
+        <span class="muted">{{ v.date }}</span>
+        {% if update_info and update_info.installed and (update_info.installed | version) == (v.version | version) %}<span class="tag">{{ _("installee") }}</span>{% endif %}
+      </div>
+      <ul>
+        {% for ligne in v.bref %}<li>{{ ligne }}</li>{% endfor %}
+      </ul>
+      {% if v.detail %}
+      <details>
+        <summary>{{ _("Detail") }}</summary>
+        <pre class="journal-detail">{{ v.detail }}</pre>
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</div>
+</section>
+{% endif %}
+
+<p class="hint centered legal-link">
+  {{ _("<a href=\"/confidentialite\">Confidentialite et mentions legales</a>") }}
+</p>
+
+
+<script nonce="{{ csp_nonce(request) }}">
+{# Sous-sections des reglages.
+ *
+ * Tout est rendu par le serveur et masque en CSS : pas d'appel reseau au
+ * changement d'onglet, et un navigateur sans JavaScript affiche simplement
+ * les onze cartes a la suite -- moins joli, mais entierement utilisable.
+ *
+ * L'onglet courant est retenu dans le navigateur : la plupart des
+ * formulaires de cette page rechargent /settings apres enregistrement, et
+ * retomber sur le premier onglet a chaque sauvegarde serait penible.
+ #}
+(function () {
+  var CLE = 'tf_onglet_reglages';
+  var onglets = document.querySelectorAll('.subtabs button');
+  var panneaux = document.querySelectorAll('.subpanel');
+  if (!onglets.length) return;
+
+  function ouvrir(cle, memoriser) {
+    var trouve = false;
+    panneaux.forEach(function (p) {
+      var actif = p.dataset.panel === cle;
+      p.classList.toggle('on', actif);
+      if (actif) trouve = true;
+    });
+    if (!trouve) return false;
+    onglets.forEach(function (b) {
+      var actif = b.dataset.onglet === cle;
+      b.classList.toggle('on', actif);
+      b.setAttribute('aria-current', actif ? 'true' : 'false');
+    });
+    if (memoriser) {
+      try { localStorage.setItem(CLE, cle); } catch (e) { {# mode prive #} }
+      if (history.replaceState) history.replaceState(null, '', '#' + cle);
+    }
+    return true;
+  }
+
+  onglets.forEach(function (b) {
+    b.addEventListener('click', function () { ouvrir(b.dataset.onglet, true); });
+  });
+
+  {# La visite guidee et les liens externes ont besoin d'ouvrir un onglet
+     precis avant de pointer un element qu'il contient. #}
+  window.tfOngletOuvrir = function (cle) { return ouvrir(cle, false); };
+
+  var voulu = (window.location.hash || '').replace('#', '');
+  var retenu = '';
+  try { retenu = localStorage.getItem(CLE) || ''; } catch (e) { {# mode prive #} }
+  ouvrir(voulu, false) || ouvrir(retenu, false) || ouvrir('personnalisation', false);
+})();
+</script>
+{% endblock %}

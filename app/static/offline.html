@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Hors ligne / Offline - Taskflow</title>
+  <!-- Page servie par le service worker quand le reseau manque. Autonome :
+       elle ne doit dependre d'aucun autre fichier, qui pourrait manquer lui
+       aussi. Aucune donnee personnelle ici, par construction. -->
+  <style>
+    :root { --bg: #EAEEF2; --ink: #16202A; --muted: #5B6773; --accent: #2F6F62; --card: #fff; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #121A20; --ink: #E6ECF1; --muted: #93A1AD; --card: #1A242C; }
+    }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+           background: var(--bg); color: var(--ink);
+           font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 16px; }
+    .carte { background: var(--card); border-radius: 10px; padding: 24px; max-width: 380px;
+             box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+    h1 { margin: 0 0 8px; font-size: 20px; }
+    p { margin: 0 0 16px; color: var(--muted); }
+    a { display: inline-block; background: var(--accent); color: #fff; text-decoration: none;
+        padding: 9px 16px; border-radius: 6px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <!-- Page statique, mise en cache par le service worker : elle ne peut pas
+       savoir quelle langue la personne a choisie. Les deux sont donc
+       affichees, le francais d'abord. -->
+  <div class="carte">
+    <h1>Pas de connexion</h1>
+    <p>Taskflow a besoin du réseau pour afficher tes tâches&nbsp;: elles ne sont
+       pas gardées sur cet appareil. Vérifie ta connexion, puis réessaie.</p>
+    <h1 lang="en">No connection</h1>
+    <p lang="en">Taskflow needs the network to show your tasks: they aren't
+       kept on this device. Check your connection, then try again.</p>
+    <a href="/">Réessayer / Try again</a>
+  </div>
+</body>
+</html>

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Creer un compte") if mode == "register" else _("Connexion") }} - Taskflow{% endblock %}
+{% block main_class %}auth auth-split{% endblock %}
+
+{# 3.6.1 : page de connexion « A1 » -- le formulaire a gauche, et a droite un
+   apercu anime du Planning (une semaine trop chargee mercredi, une reunion
+   qui glisse a vendredi). L'apercu est decoratif : pur CSS (style.css,
+   section « page de connexion »), aucune donnee reelle, aucun script. Il est
+   masque sous 900 px de large, et fige si le systeme demande de reduire les
+   animations. Le formulaire et ses liens n'ont pas change.
+   3.7 : bouton « Continuer avec Google » (branche Google 3.6). #}
+{% block content %}
+<div class="login-split">
+  <div class="login-form">
+    <div class="login-brand"><span class="login-mark" aria-hidden="true"></span>Taskflow</div>
+
+    <div class="auth-card">
+      <h1>{{ _("Creer un compte") if mode == "register" else _("Connexion") }}</h1>
+      <p class="sub">
+        {% if mode == "register" %}{{ _("Cree ton compte pour commencer a suivre ton temps.") }}
+        {% else %}{{ _("Connecte-toi pour retrouver tes taches.") }}{% endif %}
+      </p>
+
+      {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+      {% if info %}<div class="notice">{{ info }}</div>{% endif %}
+
+      {# 3.6 : un simple lien (la CSP n'autorise les formulaires que vers ce
+         site) ; /auth/google redirige vers Google. Absent sans GOOGLE_CLIENT_ID. #}
+      {% if google_actif() %}
+      <a class="btn btn-google" href="/auth/google">{% include "_google_logo.html" %}{{ _("Continuer avec Google") }}</a>
+      <p class="auth-ou">{{ _("ou avec ton adresse mail") }}</p>
+      {% endif %}
+
+      <form method="post" action="{{ '/register' if mode == 'register' else '/login' }}">{{ csrf_input(request) }}
+        <div class="field">
+          <label for="email">{{ _("Adresse mail") }}</label>
+          <input type="email" id="email" name="email" required autofocus autocomplete="email">
+          {% if mode == "register" %}<p class="hint">{{ _("Les rappels d'echeance seront envoyes a cette adresse.") }}</p>{% endif %}
+        </div>
+        <div class="field">
+          <div class="login-label-row">
+            <label for="password">{{ _("Mot de passe") }}</label>
+            {% if mode != "register" %}<span class="login-forgot">{{ _("<a href=\"/forgot\">Mot de passe oublie ?</a>") }}</span>{% endif %}
+          </div>
+          <input type="password" id="password" name="password" required
+                 autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}"
+                 {% if mode == "register" %}minlength="8"{% endif %}>
+          {% if mode == "register" %}<p class="hint">{{ _("8 caracteres minimum.") }}</p>{% endif %}
+        </div>
+        <button class="btn btn-primary login-submit" type="submit">
+          {{ _("Creer le compte") if mode == "register" else _("Se connecter") }}
+        </button>
+      </form>
+
+      {# Lien selon REGISTRATION_MODE : inscription libre, demande d'acces, ou rien. #}
+      {% set mi = mode_inscription() %}
+      {% if mode == "register" %}
+      <p class="auth-alt login-alt">{{ _("Deja un compte ? <a href=\"/login\">Se connecter</a>") }}</p>
+      {% elif mi == "open" %}
+      <p class="auth-alt login-alt">{{ _("Pas encore de compte ? <a href=\"/register\">En creer un</a>") }}</p>
+      {% elif mi == "candidature" %}
+      <p class="auth-alt login-alt">{{ _("Pas encore de compte ? <a href=\"/candidature\">Demander un acces</a>") }}</p>
+      {% endif %}
+    </div>
+
+    {# Avant de creer un compte, on doit pouvoir lire ce qu'il advient de ses
+       donnees. Une politique de confidentialite derriere une connexion ne sert
+       a personne. #}
+    {% if google_actif() and mode != "register" %}
+    <p class="hint centered">{{ _("Avec Google, Taskflow recoit seulement ton adresse, ton prenom et un identifiant de compte : jamais ton mot de passe, tes mails ou tes fichiers.") }}</p>
+    {% endif %}
+    <p class="auth-alt legal-link">
+      {{ _("<a href=\"/confidentialite\">Confidentialite et mentions legales</a>") }}
+    </p>
+  </div>
+
+  <section class="login-show" aria-label="{{ _("Apercu du Planning de Taskflow") }}">
+    <div class="login-pitch">
+      <p class="login-eyebrow">{{ _("Planning &middot; ta semaine") }}</p>
+      <h2>{{ _("Trop charge mercredi ?") }} <span>{{ _("On deplace.") }}</span></h2>
+      <p>{{ _("Taskflow compare chaque jour a ta capacite et te propose ou deplacer le surplus. Rien ne bouge sans ton accord.") }}</p>
+    </div>
+
+    <div class="login-board" aria-hidden="true">
+      <div class="login-status">
+        <span class="login-st login-st-avant"><i></i>{{ _("Mercredi : 7 h pour 6 h de capacite") }}</span>
+        <span class="login-st login-st-apres"><i></i>{{ _("Deplacee a vendredi : la semaine tient") }}</span>
+      </div>
+      <div class="login-chart">
+        <div class="login-cap"><span>{{ _("capacite 6 h") }}</span></div>
+        {% for h in [131, 155, 133, 117, 53, 48, 3] %}
+        <div class="login-col">
+          <div class="login-bar" style="height: {{ h }}px; animation-delay: {{ loop.index0 * 0.12 }}s"></div>
+          {% if loop.index0 == 2 %}
+          <div class="login-move">
+            <div class="login-chip">{{ _("Reunion") }}<br>2 h</div>
+            <svg class="login-cursor" width="22" height="22" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-2 6z" fill="#FFFFFF" stroke="#17212B" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="login-days">
+        {% for i in range(7) %}<span>{{ day_name(i)[:3] }}</span>{% endfor %}
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Calendrier - Taskflow") }}{% endblock %}
+
+{% block content %}
+{% set move_redirect = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') %}
+{% include "_move_form.html" %}
+<div class="page-head">
+  <div>
+    <h1 style="text-transform: capitalize">{{ label }}</h1>
+    <p>{{ _("{0} de travail estime sur le mois.", (month_minutes | minutes)) }}</p>
+  </div>
+  <div class="cal-head">
+    {{ _("<a class=\"btn btn-sm\" href=\"/calendar?year={0}&month={1}\">&larr; Mois precedent</a> <a class=\"btn btn-sm\" href=\"/calendar\">Aujourd'hui</a> <a class=\"btn btn-sm\" href=\"/calendar?year={2}&month={3}\">Mois suivant &rarr;</a>", (prev.year), (prev.month), (next.year), (next.month)) }}
+  </div>
+</div>
+
+{% if flash %}
+<div class="notice{% if flash.kind == 'error' %} error{% endif %}">{{ flash.message }}{% if flash.link %} {{ _("<a href=\"{0}\">Modifier</a>", (flash.link)) }}{% endif %}</div>
+{% endif %}
+
+<table class="cal">
+  <thead>
+    <tr>{% for i in range(7) %}<th>{{ day_name(i) }}</th>{% endfor %}</tr>
+  </thead>
+  <tbody>
+    {% for week in grid %}
+    <tr>
+      {% for cell in week %}
+      <td class="{{ 'out' if not cell.in_month }} {{ 'today' if cell.is_today }}"
+          {#- 3.6 : on peut y lacher une tache, sauf sur un jour passe. #}
+ data-day-href="/calendar/day/{{ cell.date.isoformat() }}"
+          {%- if cell.date >= today %} data-drop-date="{{ cell.date.isoformat() }}" data-drop-label="{{ cell.date | day }}"{% endif %}>
+        {# data-day n'est lu que par la feuille de style, en affichage
+           telephone : l'en-tete de colonne disparait, le nom du jour doit
+           donc revenir dans la case. #}
+        <div class="daynum" data-day="{{ days_fr[cell.date.weekday()] }}">
+          {#- 3.6.1 : le numero ouvre la vue jour ; un clic ailleurs dans la case
+              aussi (ui.js, data-day-href). #}
+          <a class="daylink" href="/calendar/day/{{ cell.date.isoformat() }}" title="{{ _("Voir la journee") }}">{{ cell.date.day }}</a>
+          <span>
+            {% if cell.minutes %}<span class="dur" style="font-size:11px">{{ cell.minutes | minutes }}</span>{% endif %}
+            <a class="add" href="/tasks/new?day={{ cell.date.isoformat() }}" title="{{ _("Ajouter une tache ce jour") }}">+</a>
+          </span>
+        </div>
+        {# Les activites passent avant les taches : elles cadrent la journee
+           sans en faire partie. #}
+        {% for a in cell.activities %}
+        <a class="ev activity" href="/activities/{{ a.activity.id }}/edit"
+           title="{{ _("{0} - {1} ({2}) - retire {3} min de ta capacite", (a.title), (a.time_label), (a.kind), (a.minutes)) }}">
+          {{ a.start_at.strftime('%H:%M') }} {{ a.title }}
+        </a>
+        {% endfor %}
+        {% for t in cell.tasks[:3] %}
+        <a class="ev {{ 'done' if t.status == 'done' }}" href="/tasks/{{ t.id }}/edit"
+           {#- 3.6 : une tache ouverte s'attrape pour changer de jour. #}
+           {%- if t.status != 'done' %} draggable="false" data-move-task="{{ t.id }}" data-move-from="{{ t.deadline.date().isoformat() }}" data-move-title="{{ t.title }}"{% endif %}
+           title="{{ t.title }} - {{ t.estimated_minutes | minutes }}"
+           style="border-left-color: {{ t.category.color if t.category else '#8A8F98' }}">{{ t.title }}</a>
+        {% endfor %}
+        {% if cell.tasks | length > 3 %}
+        <div class="more">{{ _("+ {0} autre(s)", (cell.tasks | length - 3)) }}</div>
+        {% endif %}
+        {% if cell.minutes %}
+        <div class="daybar {{ 'over' if cell.over }}" style="width: {{ (cell.ratio * 100) | round }}%"></div>
+        {% endif %}
+      </td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<p class="hint" style="margin-top:12px">
+  {{ _("La barre au bas de chaque case represente la charge du jour par rapport a ta capacite ({0}). Elle passe au rouge quand la journee est surchargee. Survole une case et clique sur <strong>+</strong> pour creer une tache a cette date. Fais glisser une tache sur un autre jour pour changer son echeance (au telephone : appui long, puis glisse). Clique sur un jour pour le voir heure par heure.", (user.daily_capacity_minutes | minutes)) }}
+</p>
+<p class="hint">
+  {{ _("Les") }} <span class="ev activity inline-legend">{{ _("activites") }}</span>
+  {{ _("ne s'ajoutent pas non plus a la charge : elles <strong>retirent du temps disponible</strong>. Une journee de 6 h avec 1 h 30 de sport se remplit donc a partir de 4 h 30, et sa barre passe au rouge plus tot.") }}
+</p>
+{% endblock %}

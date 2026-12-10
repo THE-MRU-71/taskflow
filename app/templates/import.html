@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Importer des taches - Taskflow") }}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ _("Importer des taches") }}</h1>
+    <p>{{ _("Reprends tes taches d'un autre outil au lieu de tout ressaisir.") }}</p>
+  </div>
+</div>
+
+{% if flash %}
+<div class="notice{% if flash.kind == 'error' %} error{% endif %}">{{ flash.message }}</div>
+{% endif %}
+
+<form class="card" method="post" action="/import" enctype="multipart/form-data">{{ csrf_input(request) }}
+  <div class="card-head"><h2>{{ _("Ton fichier") }}</h2></div>
+  <div class="field">
+    <label for="upload">{{ _("Fichier CSV ou JSON (2 Mo maximum)") }}</label>
+    <input type="file" id="upload" name="upload" accept=".csv,.json,.txt,text/csv,application/json" required>
+  </div>
+  <div class="actions spaced">
+    <button class="btn btn-primary" type="submit">{{ _("Analyser le fichier") }}</button>
+  </div>
+  <p class="hint">
+    {{ _("Rien n'est cree a cette etape : tu verras d'abord ce qui a ete compris, et tu confirmeras ensuite.") }}
+  </p>
+</form>
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("Formats reconnus") }}</h2></div>
+  <table class="kv prose">
+    <tr><td>{{ _("Tableur (Excel, LibreOffice, Google Sheets)") }}</td><td>
+      {{ _("Enregistre en CSV. La premiere ligne nomme les colonnes : <code>titre</code> (seule obligatoire), <code>echeance</code>, <code>duree</code>, <code>categorie</code>, <code>notes</code>, <code>priorite</code>, <code>termine</code>. Les noms anglais marchent aussi (title, due...). <br><a href=\"/import/modele.csv\">Telecharger un modele a remplir</a>") }}
+    </td></tr>
+    <tr><td>{{ _("Todoist") }}</td><td>
+      {{ _("Dans un projet : menu <strong>...</strong> puis <strong>Exporter en CSV</strong>. Les sections deviennent des categories. Les dates recurrentes (« tous les lundis ») ne sont pas reprises : l'apercu les signale.") }}
+    </td></tr>
+    <tr><td>{{ _("Google Tasks") }}</td><td>
+      {{ _("Sur <strong>takeout.google.com</strong>, n'exporte que « Tasks », puis depose le fichier <code>Tasks.json</code> de l'archive. Chaque liste devient une categorie.") }}
+    </td></tr>
+  </table>
+  <p class="hint spaced">
+    {{ _("Dates acceptees : 12/10/2026, 12/10/2026 14:30, 2026-10-12. Sans heure, l'echeance est a 18h00. Duree : en minutes (90) ou 1h30.") }}
+  </p>
+</div>
+{% endblock %}

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="{{ langue() }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{ _("Confidentialite et mentions legales - Taskflow") }}</title>
+  <meta name="description" content="{{ _("Quelles donnees Taskflow conserve, ou, combien de temps, et comment les recuperer ou les effacer.") }}">
+  <link rel="stylesheet" href="{{ asset('style.css') }}">
+  <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+</head>
+<body class="public">
+  {# Barre fixee en haut : on arrive souvent ici depuis le lien du formulaire
+     d'inscription, et la page est longue. Le retour vers l'application doit
+     rester a portee de pouce sans avoir a remonter ni a descendre. #}
+  <nav class="public-bar" aria-label="{{ _("Navigation") }}">
+    {{ _("<a class=\"brand\" href=\"{0}/\">Taskflow</a>", (base_url)) }}
+    {% include "_lang.html" %}
+    {{ _("<a class=\"btn btn-primary btn-sm\" href=\"{0}/\">Acceder a l'application</a>", (base_url)) }}
+  </nav>
+  <main class="public-wrap">
+    <header class="public-head">
+      <img src="{{ asset('icon-192.png') }}" alt="" width="56" height="56">
+      <div>
+        <h1>{{ _("Confidentialite") }}</h1>
+        <p>{{ _("Ce que devient ce que tu ecris dans Taskflow.") }}</p>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="card-head"><h2>{{ _("Qui exploite ce service") }}</h2></div>
+      <table class="kv prose">
+        <tr><td>{{ _("Responsable") }}</td><td>{{ operateur or _("L'administrateur du service") }}</td></tr>
+        <tr><td>{{ _("Hebergement") }}</td><td>{{ _("Serveur personnel situe a {0}", (lieu)) if lieu else _("Serveur gere par l'administrateur du service") }}</td></tr>
+        <tr><td>{{ _("Contact") }}</td><td>{{ contact or _("Non renseigne : demande a la personne qui t'a donne l'acces") }}</td></tr>
+      </table>
+      {% if non_lucratif %}
+      <p class="hint spaced">
+        {{ _("Service auto-heberge et gratuit, propose a titre personnel. Il n'est adosse a aucune societe et ne poursuit aucun but commercial.") }}
+      </p>
+      {% else %}
+      <p class="hint spaced">
+        {{ _("Service auto-heberge : les donnees restent sur le serveur de la personne qui l'exploite, et non chez un editeur de logiciel.") }}
+      </p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{{ _("Ce qui est collecte") }}</h2></div>
+      <ul class="welcome-list">
+        <li>{{ _("<strong>Ton adresse mail</strong>") }}
+          <span>{{ _("Elle sert d'identifiant de connexion et de destinataire des rappels. Aucune autre adresse n'est connue de l'application.") }}</span></li>
+        <li>{{ _("<strong>Ce que tu saisis</strong>") }}
+          <span>{{ _("Taches, categories, echeances, notes, etapes, activites, creneaux de temps et fichiers joints.") }}</span></li>
+        <li>{{ _("<strong>Ton mot de passe, sous forme d'empreinte</strong>") }}
+          <span>{{ _("Stocke avec bcrypt : il n'est pas conserve en clair et ne peut pas etre relu, meme par l'administrateur.") }}</span></li>
+        <li>{{ _("<strong>La date de ta derniere connexion et le jour de ta derniere visite</strong>") }}
+          <span>{{ _("Deux dates, ecrasees a chaque fois ; pour la visite, le jour seulement, sans l'heure. Elles servent a reperer les comptes dormants et a compter, chaque mois, combien de comptes ont utilise le service (un total, sans nom). Les pages consultees ne sont pas enregistrees.") }}</span></li>
+        <li>{{ _("<strong>Ton adresse IP, en memoire seulement</strong>") }}
+          <span>{{ _("Pour bloquer les tentatives de connexion et d'inscription en serie, le nombre d'essais par adresse IP est compte pendant au plus une heure. Ce compteur n'est jamais ecrit sur le disque ni dans les sauvegardes, et disparait a chaque redemarrage du service.") }}</span></li>
+        <li>{{ _("<strong>Ta demande d'acces, si tu en fais une</strong>") }}
+          <span>{{ _("Prenom ou pseudo, adresse mail, activite, ce que tu veux organiser, outil actuel, comment tu as connu Taskflow et ton accord pour un retour. Elle n'est lue que par l'administrateur du service, pour decider de l'acces.") }}</span></li>
+        {% if google_actif() %}
+        {# 3.6 #}
+        <li>{{ _("<strong>Si tu utilises « Continuer avec Google »</strong>") }}
+          <span>{{ _("L'identifiant de ton compte Google (un numero qui ne change pas), ton adresse et ton prenom, tels que Google les transmet, avec la date de la liaison et de la derniere connexion. Rien d'autre : ni ton mot de passe Google, ni tes mails, contacts, fichiers ou agenda. Taskflow ne garde aucun jeton d'acces et ne peut rien lire chez Google.") }}</span></li>
+        {% endif %}
+        <li>{{ _("<strong>Deux compteurs anonymes</strong>") }}
+          <span>{{ _("Le nombre de decalages proposes par le Planning et le nombre de decalages appliques, par mois, tous comptes confondus. Rien ne les relie a un compte : ils servent seulement a savoir si cette fonction est utile.") }}</span></li>
+      </ul>
+      <p class="hint spaced">
+        {{ _("Pas de publicite, pas de traceur, pas de mesure d'audience, pas de revente ni de partage a des tiers a des fins commerciales. Les pages ne chargent rien depuis un autre site : polices et scripts viennent tous du domaine de Taskflow.") }}
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{{ _("Acces aux donnees") }}</h2></div>
+      <p class="hint">
+        {{ _("<strong>Cloisonnement des comptes.</strong> L'application applique un cloisonnement strict : chaque requete est filtree sur l'identifiant du compte connecte. Aucune page, aucun export et aucune fonction de recherche n'expose les donnees d'un autre utilisateur. La seule exception est ce que tu choisis de partager dans un projet (voir « Projets partages » ci-dessous).") }}
+      </p>
+      <p class="hint spaced">
+        {{ _("<strong>Acces du responsable du traitement.</strong> L'administrateur du service dispose d'un acces technique a la base de donnees et aux fichiers stockes, inherent a tout service auto-heberge. Cet acces est limite a ce qui est necessaire a l'exploitation et a la maintenance du service : installation des mises a jour, sauvegardes, retablissement apres incident et traitement des demandes formulees par les utilisateurs.") }}
+      </p>
+      <p class="hint spaced">
+        {{ _("Le contenu des comptes n'est ni consulte, ni analyse, ni exploite a d'autres fins. Il n'est communique a aucun tiers, si ce n'est dans les cas prevus par la loi, sur requisition d'une autorite judiciaire ou administrative habilitee.") }}
+      </p>
+      <p class="hint spaced">
+        {{ _("<strong>Aucun autre acces.</strong> Dans l'interface, le compte administrateur ne voit que les demandes d'acces qui lui sont adressees et des totaux (nombre de comptes, espace utilise) : aucun utilisateur, quel qu'il soit, ne peut consulter les donnees d'un autre depuis l'application, en dehors de ce qui est partage dans un projet. Les mots de passe sont conserves sous forme d'empreinte cryptographique et demeurent inaccessibles, y compris au responsable du traitement.") }}
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{{ _("Projets partages") }}</h2></div>
+      <p class="hint">{{ _("Quand tu rejoins un projet partage, les autres membres voient le nom que tu as choisi pour ce projet et, pour les taches qui t'y sont confiees : l'intitule, l'echeance, la duree prevue et si elle est terminee. Ils ne voient ni ton adresse mail, ni tes notes, ni ton temps passe, ni tes fichiers, ni tes autres taches.") }}</p>
+      <p class="hint spaced">{{ _("Le proprietaire d'un projet connait les adresses qu'il a invitees, puisqu'il les a saisies. Une invitation ne fait partir un mail que si un compte Taskflow confirme existe a cette adresse, et la page repond la meme chose dans tous les cas : elle ne revele pas qui a un compte. Sans reponse, l'invitation et l'adresse sont effacees au bout de {0} jours.", (jours_invitation_projet)) }}</p>
+      <p class="hint spaced">{{ _("Si tu quittes un projet, en es retire(e) ou supprimes ton compte, tes taches en cours reviennent au proprietaire sans tes notes, ton temps passe ni tes fichiers, qui sont effaces ; tes taches terminees te restent (ou partent avec ton compte). Si le proprietaire supprime le projet ou son compte, chacun garde ses taches.") }}</p>
+      <p class="hint spaced">{{ _("Le budget d'un projet (tarifs, groupes, paiements, depenses) est visible de tous ses membres. Un groupe porte un nom libre et des nombres de personnes par tarif, pas la liste des invites ; chaque paiement garde le nom de la personne qui l'a saisi. Seuls le proprietaire et le responsable d'un groupe le modifient. Tout est efface avec le projet.") }}</p>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{{ _("Ou transitent ces donnees") }}</h2></div>
+      <table class="kv prose">
+        <tr><td>{{ _("Stockage principal") }}</td><td>{{ _("Serveur personnel a {0}", (lieu)) if lieu else _("Serveur gere par l'administrateur du service") }}</td></tr>
+        {% if cdn %}
+        <tr><td>{{ _("Acces au site") }}</td><td>{{ _("{0} : achemine le trafic chiffre entre ton navigateur et le serveur", (cdn)) }}</td></tr>
+        {% endif %}
+        {% if google_actif() %}
+        <tr><td>{{ _("Connexion avec Google") }}</td><td>{{ _("Google, seulement si tu choisis ce bouton : il verifie qui tu es, sur ses propres serveurs. Google sait alors que tu te connectes a Taskflow") }}</td></tr>
+        {% endif %}
+        <tr><td>{{ _("Envoi des mails") }}</td><td>{{ _("{0} : rappels, recap et avertissements", (smtp_nom)) }}</td></tr>
+        {% if chiffre %}
+        <tr><td>{{ _("Sauvegardes") }}</td><td>{{ _("{0} : copies chiffrees, conservees {1} jours", (backup_nom), (retention)) }}</td></tr>
+        {% else %}
+        <tr><td>{{ _("Sauvegardes") }}</td><td>{{ _("{0} : copies conservees {1} jours", (backup_nom), (retention)) }}</td></tr>
+        {% endif %}
+      </table>
+      {% if chiffre %}
+      <p class="hint spaced">
+        {{ _("Les sauvegardes sont chiffrees avant de quitter le serveur : le prestataire de stockage ne detient que des blocs illisibles, sans la cle qui reste sur le serveur.") }}
+      </p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{{ _("Combien de temps") }}</h2></div>
+      <p class="hint">
+        {{ _("Tes donnees sont conservees tant que ton compte existe. Tu peux le supprimer toi-meme a tout moment depuis <strong>Reglages &gt; Compte</strong>.") }}
+      </p>
+      <p class="hint spaced">
+        {{ _("Les donnees d'un compte supprime sont effacees immediatement de la base et du disque. Elles peuvent subsister dans les sauvegardes pendant {0} jours au maximum, sans etre consultees. En cas de restauration, les suppressions sont reappliquees avant la remise en service : un journal tenu hors des sauvegardes conserve la liste des effacements a rejouer.", (retention)) }}
+      </p>
+      {% if google_actif() %}
+      <p class="hint spaced">
+        {{ _("<strong>Liaison avec Google.</strong> Elle dure jusqu'a ce que tu la defasses dans <strong>Reglages &gt; Connexion avec Google</strong>, ou que ton compte soit supprime : elle est alors effacee avec lui.") }}
+      </p>
+      {% endif %}
+      <p class="hint spaced">
+        {{ _("<strong>Comptes dormants.</strong> Un compte sans connexion depuis {0} jours recoit un avertissement par mail annoncant sa date de suppression. Sans connexion de ta part, il est supprime apres {1} jours. Se connecter une seule fois remet le compteur a zero.", (inactif_avertissement), (inactif_suppression)) }}
+      </p>
+      <p class="hint spaced">
+        {{ _("<strong>Messages du service.</strong> L'administrateur peut ecrire a tous les comptes au sujet du service (nouveaute, demande d'avis), dans l'application et par mail. Ces mails restent rares : un par mois au plus, a l'adresse du compte, sans aucune publicite.") }}
+      </p>
+      <p class="hint spaced">
+        {{ _("<strong>Comptes suspendus.</strong> En cas d'abus, l'administrateur peut suspendre un compte : connexion et mails sont coupes, les donnees sont conservees jusqu'a sa reactivation ou sa suppression.") }}
+      </p>
+      <p class="hint spaced">
+        {{ _("<strong>Demandes d'acces.</strong> Une demande dont l'adresse n'est pas confirmee est effacee apres {0} heures. Une demande refusee, ou une invitation jamais utilisee, est effacee apres {1} jours. Une demande acceptee est effacee des que le compte est cree.", (candidature_heures), (candidature_jours)) }}
+      </p>
+      {% if non_confirme_jours %}
+      <p class="hint spaced">
+        {{ _("<strong>Comptes non confirmes.</strong> A l'inscription, un lien est envoye pour verifier que l'adresse t'appartient. Un compte dont l'adresse n'est pas confirmee sous {0} jours est supprime automatiquement, sans autre message : rien n'est envoye a une adresse qui n'a pas ete verifiee.", (non_confirme_jours)) }}
+      </p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{{ _("Tes droits") }}</h2></div>
+      <ul class="welcome-list">
+        <li>{{ _("<strong>Recuperer tes donnees</strong>") }}
+          <span>{{ _("Reglages &gt; Compte &gt; Telecharger mes donnees. Une archive ZIP contenant un fichier lisible et tes pieces jointes.") }}</span></li>
+        <li>{{ _("<strong>Les corriger</strong>") }}
+          <span>{{ _("Tout est modifiable depuis l'application.") }}</span></li>
+        <li>{{ _("<strong>Les effacer</strong>") }}
+          <span>{{ _("Reglages &gt; Compte &gt; Supprimer mon compte. Definitif et sans corbeille.") }}</span></li>
+      </ul>
+      <p class="hint spaced">
+        {{ _("Pour exercer l'un de ces droits, ecris a <strong>{0}</strong>. Une reponse est apportee sous 30 jours.", (contact or _("la personne qui heberge le service"))) }}
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{{ _("Reclamation") }}</h2></div>
+      {% if autorite %}
+      <p class="hint">
+        {{ _("En cas de desaccord sur le traitement de tes donnees, tu peux saisir l'autorite de controle :") }}
+      </p>
+      <table class="kv prose">
+        <tr><td>{{ _("Autorite") }}</td><td>{{ autorite.nom }}</td></tr>
+        {% if autorite.site %}<tr><td>{{ _("Site") }}</td><td><a href="{{ autorite.site }}" rel="noopener noreferrer">{{ autorite.site }}</a></td></tr>{% endif %}
+      </table>
+      {% else %}
+      <p class="hint">
+        {{ _("En cas de desaccord sur le traitement de tes donnees, ecris d'abord a l'adresse de contact ci-dessus. Tu peux aussi saisir l'autorite de protection des donnees competente.") }}
+      </p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{{ _("Cookies") }}</h2></div>
+      <p class="hint">
+        {{ _("Un seul cookie, dit « de session » : il maintient ta connexion et protege les formulaires contre les envois frauduleux. Il est strictement necessaire au fonctionnement, ne sert a aucun suivi publicitaire, et disparait a la deconnexion ou apres 14 jours.") }}
+      </p>
+      {% if google_actif() %}
+      <p class="hint spaced">
+        {{ _("Pendant une connexion avec Google, ce meme cookie garde pour dix minutes au plus des codes a usage unique qui empechent qu'on te fasse entrer dans le compte de quelqu'un d'autre. Les cookies que Google pose le sont sur son propre site, selon ses regles, pas sur celui de Taskflow.") }}
+      </p>
+      {% endif %}
+    </div>
+  </main>
+</body>
+</html>

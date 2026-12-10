@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Demander un acces - Taskflow") }}{% endblock %}
+{% block main_class %}auth{% endblock %}
+
+{# Mode REGISTRATION_MODE=candidature (voir candidatures.py). Quatre etats :
+   formulaire, envoyee (lien de confirmation parti), confirmee, erreur. #}
+{% block content %}
+<div class="auth-card candidature-card">
+  <h1>{{ _("Taskflow") }}</h1>
+
+  {% if etat == "envoyee" %}
+  <p class="sub">{{ _("Plus qu'une etape.") }}</p>
+  <div class="card">
+    <p style="margin-top:0">
+      {% if email %}{{ _("Un lien de confirmation vient de partir vers <strong>{0}</strong>. Ouvre-le pour transmettre ta demande ; il reste valable {1} heures.", email, heures) }}
+      {% else %}{{ _("Ta demande a bien ete recue.") }}{% endif %}
+    </p>
+    <p class="hint">{{ _("Rien recu apres quelques minutes ? Regarde dans les indesirables.") }}</p>
+  </div>
+
+  {% elif etat == "confirmee" %}
+  <p class="sub">{{ _("Demande transmise.") }}</p>
+  <div class="card">
+    <p style="margin-top:0">{{ _("Merci ! Ta demande est entre les mains de la personne qui gere le service. Tu recevras sa reponse par mail : si elle est acceptee, le mail contiendra le lien pour creer ton compte.") }}</p>
+    {% if google %}<p class="hint">{{ _("Une fois ta demande acceptee, le bouton « Continuer avec Google » de la page de connexion ouvrira directement ton compte.") }}</p>{% endif %}
+  </div>
+
+  {% elif etat == "erreur" %}
+  <div class="notice error">{{ message }}</div>
+  <p class="auth-alt">{{ _("<a href=\"/candidature\">Refaire une demande</a>") }}</p>
+
+  {% else %}
+  <p class="sub">{{ _("Taskflow est ouvert sur demande. Dis-nous en deux mots qui tu es et ce que tu veux organiser : la reponse arrive par mail.") }}</p>
+  {% if not google and google_actif() %}
+  {# 3.6 : prouver son adresse avec Google plutot que par un lien. #}
+  <a class="btn btn-google" href="/auth/google">{% include "_google_logo.html" %}{{ _("Continuer avec Google") }}</a>
+  <p class="auth-ou">{{ _("ou remplis le formulaire") }}</p>
+  {% endif %}
+
+  {% for e in erreurs %}<div class="notice error">{{ e }}</div>{% endfor %}
+
+  <div class="card">
+    <form method="post" action="/candidature" novalidate>{{ csrf_input(request) }}
+      <div class="field">
+        <label for="name">{{ _("Prenom ou pseudo") }}</label>
+        <input type="text" id="name" name="name" maxlength="80" required autocomplete="given-name"
+               value="{{ valeurs.name or '' }}" autofocus>
+      </div>
+      <div class="field">
+        <label for="email">{{ _("Adresse mail") }}</label>
+        {% if google %}
+        <input type="email" id="email" name="email" maxlength="255" required readonly
+               value="{{ valeurs.email or '' }}">
+        <p class="hint">{{ _("Adresse verifiee par Google : pas besoin de lien de confirmation.") }}</p>
+        {% else %}
+        <input type="email" id="email" name="email" maxlength="255" required autocomplete="email"
+               value="{{ valeurs.email or '' }}">
+        <p class="hint">{{ _("Un lien de confirmation y sera envoye.") }}</p>
+        {% endif %}
+      </div>
+      <div class="field">
+        <label for="activity">{{ _("Ton activite") }}</label>
+        <select id="activity" name="activity" required>
+          <option value="">{{ _("Choisir…") }}</option>
+          {% for v, lib in activites %}
+          <option value="{{ v }}" {{ 'selected' if valeurs.activity == v }}>{{ _(lib) }}</option>
+          {% endfor %}
+        </select>
+        <input type="text" name="activity_other" maxlength="80" class="spaced-sm"
+               placeholder="{{ _("Si autre : laquelle ?") }}" aria-label="{{ _("Autre activite") }}"
+               value="{{ valeurs.activity_other or '' }}">
+      </div>
+      <div class="field">
+        <label for="usage_text">{{ _("Qu'est-ce que tu veux organiser avec Taskflow ?") }}</label>
+        <textarea id="usage_text" name="usage_text" rows="4" minlength="{{ usage_min }}" maxlength="{{ usage_max }}" required
+                  placeholder="{{ _("Ex. : mes chantiers de la semaine, les devis a rendre, mes heures de support…") }}">{{ valeurs.usage_text or '' }}</textarea>
+        <p class="hint">{{ _("Quelques phrases suffisent ({0} a {1} caracteres).", usage_min, usage_max) }}</p>
+      </div>
+      <div class="field">
+        <label for="current_tool">{{ _("Ce que tu utilises aujourd'hui (facultatif)") }}</label>
+        <select id="current_tool" name="current_tool">
+          <option value="">-</option>
+          {% for v, lib in outils %}
+          <option value="{{ v }}" {{ 'selected' if valeurs.current_tool == v }}>{{ _(lib) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="source">{{ _("Comment as-tu connu Taskflow ? (facultatif)") }}</label>
+        <select id="source" name="source">
+          <option value="">-</option>
+          {% for v, lib in sources %}
+          <option value="{{ v }}" {{ 'selected' if valeurs.source == v }}>{{ _(lib) }}</option>
+          {% endfor %}
+        </select>
+        <input type="text" name="referrer" maxlength="120" class="spaced-sm"
+               placeholder="{{ _("Qui t'en a parle ? (facultatif)") }}" aria-label="{{ _("Qui t'en a parle ?") }}"
+               value="{{ valeurs.referrer or '' }}">
+      </div>
+      {# Champ piege : cache aux personnes, rempli par les robots. #}
+      <div class="piege" aria-hidden="true">
+        <label for="website">Website</label>
+        <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="check"><input type="checkbox" name="feedback_ok" value="1" {{ 'checked' if valeurs.feedback_ok }}>
+          <span>{{ _("D'accord pour donner un petit retour apres 2 ou 3 semaines d'utilisation") }}</span></label>
+      </div>
+      <div class="field">
+        <label class="check"><input type="checkbox" name="privacy_ok" value="1" required>
+          <span>{{ _("J'ai lu la page <a href=\"/confidentialite\" target=\"_blank\" rel=\"noopener\">confidentialite</a> : ma demande est conservee le temps d'etre traitee, puis effacee.") }}</span></label>
+      </div>
+      <button class="btn btn-primary" type="submit">{{ _("Envoyer ma demande") }}</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <p class="auth-alt">{{ _("Deja un compte ? <a href=\"/login\">Se connecter</a>") }}</p>
+  <p class="auth-alt legal-link">
+    {{ _("<a href=\"/confidentialite\">Confidentialite et mentions legales</a>") }}
+  </p>
+</div>
+{% endblock %}

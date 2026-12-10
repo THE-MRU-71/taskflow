@@ -1,0 +1,32 @@
+[Unit]
+Description=Taskflow - gestionnaire de taches
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=taskflow
+Group=taskflow
+WorkingDirectory=/opt/taskflow
+Environment="PATH=/opt/taskflow/.venv/bin"
+# --no-access-log : le journal d'acces d'uvicorn ecrit chaque URL demandee.
+# Or l'adresse du flux agenda contient un jeton secret (/feed/<jeton>.ics),
+# et ce jeton tient lieu de mot de passe. Sans cette option, il finissait en
+# clair dans journalctl a chaque rafraichissement d'agenda, soit des
+# centaines de fois par jour. Les erreurs de l'application restent tracees.
+ExecStart=/opt/taskflow/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log
+Restart=always
+RestartSec=5
+
+# Durcissement : le service ne peut ecrire QUE dans data/ (base et pieces
+# jointes) et dans le dossier des demandes de mise a jour. Le code, le .venv
+# et .env appartiennent a root et lui restent inaccessibles en ecriture.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+# Le « - » : un dossier absent n'empeche pas le demarrage.
+ReadWritePaths=/opt/taskflow/data -/var/lib/taskflow-update/request -/var/lib/taskflow-journal
+
+[Install]
+WantedBy=multi-user.target

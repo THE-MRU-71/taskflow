@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Creer ton compte - Taskflow") }}{% endblock %}
+{% block main_class %}auth{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+  <h1>{{ _("Taskflow") }}</h1>
+  <p class="sub">{{ _("Bienvenue{0} ! Il ne reste qu'a choisir ton mot de passe.", ((" " ~ demande.name) if demande.name else "")) }}</p>
+
+  {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+
+  <div class="card">
+    <form method="post" action="/invitation/{{ token }}">{{ csrf_input(request) }}
+      <div class="field">
+        <label for="email">{{ _("Adresse mail") }}</label>
+        <input type="email" id="email" value="{{ demande.email }}" readonly autocomplete="username">
+        <p class="hint">{{ _("Elle sert a te connecter et a recevoir tes rappels.") }}</p>
+      </div>
+      <div class="field">
+        <label for="password">{{ _("Mot de passe") }}</label>
+        <input type="password" id="password" name="password" required minlength="8"
+               autocomplete="new-password" autofocus>
+        <p class="hint">{{ _("8 caracteres minimum.") }}</p>
+      </div>
+      <button class="btn btn-primary" type="submit">{{ _("Creer le compte") }}</button>
+    </form>
+  </div>
+  <p class="auth-alt legal-link">
+    {{ _("<a href=\"/confidentialite\">Confidentialite et mentions legales</a>") }}
+  </p>
+</div>
+{% endblock %}

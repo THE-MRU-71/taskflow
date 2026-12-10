@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Activites - Taskflow") }}{% endblock %}
+
+{% block content %}
+<div class="page-head" data-tour="act-intro">
+  <div>
+    <h1>{{ _("Activites") }}</h1>
+    <p>
+      {{ _("Ce qui occupe une plage horaire sans etre du travail : coiffeur, sport, rendez-vous. {0} bloques cette semaine.", (week_minutes | minutes)) }}
+    </p>
+  </div>
+  {{ _("<a class=\"btn btn-primary\" href=\"/activities/new\">Nouvelle activite</a>") }}
+</div>
+
+{% if flash %}
+<div class="notice {{ 'error' if flash.kind == 'error' }}">{{ flash.message }}</div>
+{% endif %}
+
+{% if rows %}
+{# 3.2 : enveloppes neutres, pour les habillages (designs.css). #}
+<div class="act-layout">
+<div class="act-main">
+<div class="card">
+  <ul class="orderlist act-list">
+    {% for row in rows %}
+    <li>
+      <div class="order-main">
+        <a class="order-ref" href="/activities/{{ row.activity.id }}/edit">{{ row.activity.title }}</a>
+        <span class="meta">
+          <span class="tag">{{ _l(row.activity.kind) }}</span>
+          <span>{{ row.activity.time_label }}</span>
+          <span>{{ row.activity.rhythm_label }}</span>
+          {% if row.next %}
+          <span>{{ _("prochaine {0}", (row.next.day | day)) }}</span>
+          {% else %}
+          <span class="late">{{ _("plus aucune seance a venir") }}</span>
+          {% endif %}
+        </span>
+      </div>
+      <div class="row-actions">
+        <span class="dur">{{ row.activity.minutes | minutes }}</span>
+        {% if row.next %}
+        <form method="post" action="/activities/{{ row.activity.id }}/skip">{{ csrf_input(request) }}
+          <input type="hidden" name="day" value="{{ row.next.day.isoformat() }}">
+          <input type="hidden" name="redirect_to" value="/activities">
+          <button class="btn btn-sm" type="submit"
+                  title="{{ _("Rend sa capacite pleine a la journee du {0}", (row.next.day.strftime('%d/%m'))) }}">
+            {{ _("Sauter le {0}", (row.next.day.strftime('%d/%m'))) }}
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+</div>
+<div class="act-aside">
+<p class="hint spaced">
+  {{ _("Une activite <strong>retire du temps disponible</strong> a sa journee : elle n'apparait pas dans la charge, elle reduit la capacite. Une seance de 1 h 30 sur une journee de 6 h laisse 4 h 30 de travail, et c'est ce chiffre que le tableau de bord et le planning utilisent.") }}
+</p>
+<p class="hint">
+  {{ _("Les activites n'entrent jamais dans l'apprentissage des durees : elles ne faussent ni tes estimations, ni ton biais, ni la charge annoncee.") }}
+</p>
+</div>
+</div>
+{% else %}
+<div class="card empty">
+  <p>{{ _("Aucune activite.") }}</p>
+  <p class="hint">
+    {{ _("Sert a ce qui occupe ton emploi du temps sans etre du travail : volley le mardi soir, coiffeur, rendez-vous chez le comptable. Ces plages reduisent la capacite de la journee au lieu de s'ajouter a ta liste de taches.") }}
+  </p>
+</div>
+{% endif %}
+{% endblock %}

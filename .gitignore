@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+taskflow.db
+taskflow.db-wal
+taskflow.db-shm
+uploads/
+data/
+dist/
+updates/
+*.tar.gz
+*.db
+*.db-*
+.changelog_sent

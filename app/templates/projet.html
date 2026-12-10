@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}{{ projet.name }} - Taskflow{% endblock %}
+{% block main_class %}narrow{% endblock %}
+
+{# 3.0 : page d'un projet partage. Les taches des autres arrivent deja
+   reduites par projets.vue() : intitule, echeance, duree prevue, statut.
+   Le gabarit ne recoit ni leurs notes, ni leur temps, ni leurs fichiers. #}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow"><a href="/projets">{{ _("Projets") }}</a> &middot; {{ _(modele_projet(projet.modele).label) }}</span>
+    <h1>{{ projet.name }}</h1>
+    <p>{{ _("{0} tache(s) terminee(s) sur {1} &middot; reste {2} de travail prevu", vue.faites, vue.total, (vue.reste | minutes)) }}</p>
+    <div class="progress-line">
+      <div class="progress"><div class="progress-fill{{ ' full' if vue.total and vue.faites == vue.total }}" style="width: {{ vue.pour_cent }}%"></div></div>
+      <span class="progress-pct">{{ vue.pour_cent }} %</span>
+    </div>
+  </div>
+  {# 3.3 : budget (billetterie et depenses) du projet. 3.5 : seulement si
+     le modele du projet en a un (app/modeles_projet.py). #}
+  {# 3.5 : bouton du guide si le modele en a un. #}
+  <div class="page-actions">
+    {% set _m = modele_projet(projet.modele) %}{% if _m.guide %}<a class="btn btn-sm" href="/guides/{{ _m.guide }}?retour=/projets/{{ projet.id }}">&#9654; {{ _("Guide d'utilisation : {0}", _(_m.label)) }}</a>{% endif %}
+    {% if modele_projet(projet.modele).budget %}
+    <a class="btn btn-sm btn-primary" href="/projets/{{ projet.id }}/budget">{{ _("Budget et participants") }}</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if flash %}
+<div class="notice{% if flash.kind == 'error' %} error{% endif %}">{{ flash.message }}</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("Ajouter une tache") }}</h2></div>
+  <form method="post" action="/projets/{{ projet.id }}/taches">{{ csrf_input(request) }}
+    <div class="field">
+      <label for="pt-titre">{{ _("Intitule") }}</label>
+      <input type="text" id="pt-titre" name="title" maxlength="200" required placeholder="{{ _(modele_projet(projet.modele).exemple_tache) }}">
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="pt-pour">{{ _("Pour") }}</label>
+        <select id="pt-pour" name="member_id">
+          {% for m in vue.membres %}
+          <option value="{{ m.id }}" {{ 'selected' if m.id == moi.id }}>{{ m.display_name }}{% if m.id == moi.id %} ({{ _("moi") }}){% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="pt-echeance">{{ _("Echeance") }}</label>
+        <input type="date" id="pt-echeance" name="deadline">
+      </div>
+    </div>
+    <div class="field">
+      <label for="pt-duree">{{ _("Duree prevue") }}</label>
+      <select id="pt-duree" name="estimated_minutes">
+        <option value="">{{ _("A estimer plus tard") }}</option>
+        {% for value, text in duration_options() %}<option value="{{ value }}">{{ text }}</option>{% endfor %}
+      </select>
+    </div>
+    <p class="hint">{{ _("La tache arrive dans la liste de la personne choisie, avec ses rappels habituels ; elle recoit un mail si ce n'est pas toi.") }}</p>
+    <div class="actions"><button class="btn btn-primary btn-sm" type="submit">{{ _("Ajouter") }}</button></div>
+  </form>
+</div>
+
+{% for p in vue.personnes %}
+<div class="card">
+  <div class="card-head">
+    <h2>{{ p.nom }}{% if p.membre.id == moi.id %} <span class="hint">({{ _("moi") }})</span>{% endif %}</h2>
+    <span class="dur">{{ p.reste | minutes }}</span>
+  </div>
+  {% if p.taches %}
+  <ul class="tasklist projet-taches">
+    {% for x in p.taches %}
+    <li class="{{ 'done' if x.faite }}">
+      <span class="title">
+        {% if x.a_moi %}<a href="/tasks/{{ x.id }}/edit">{{ x.titre }}</a>{% else %}<span class="projet-titre">{{ x.titre }}</span>{% endif %}
+        <span class="meta">
+          {% if x.faite %}<span>{{ _("terminee") }}</span>
+          {% elif x.echeance %}<span class="{{ 'late' if x.en_retard }}">{{ x.echeance | dt }} &middot; {{ x.echeance | rel }}</span>
+          {% else %}<span>{{ _("sans echeance") }}</span>{% endif %}
+        </span>
+        {% if not x.faite and (proprio or x.a_moi) and vue.membres | length > 1 %}
+        <form method="post" action="/projets/{{ projet.id }}/taches/{{ x.id }}/attribuer" class="reattribuer"
+              data-confirm="{{ _("Confier cette tache a quelqu'un d'autre ? Elle part avec son intitule, son echeance, sa duree et ses etapes ; les notes, le temps passe et les fichiers sont effaces.") }}">{{ csrf_input(request) }}
+          <label class="sr-only" for="re-{{ x.id }}">{{ _("Confier a") }}</label>
+          <select id="re-{{ x.id }}" name="member_id">
+            {% for m in vue.membres if m.user_id != p.membre.user_id %}<option value="{{ m.id }}">{{ m.display_name }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-sm btn-ghost" type="submit">{{ _("Confier") }}</button>
+        </form>
+        {% endif %}
+      </span>
+      <span class="dur">{{ x.minutes | minutes }}</span>
+      {% if proprio %}
+      <form method="post" action="/projets/{{ projet.id }}/taches/{{ x.id }}/retirer" class="inline"
+            data-confirm="{{ _("Retirer cette tache du projet ? Elle est supprimee, y compris chez la personne qui l'avait.") }}">{{ csrf_input(request) }}
+        <button class="btn btn-sm btn-ghost" type="submit" title="{{ _("Retirer du projet") }}" aria-label="{{ _("Retirer du projet") }}">&times;</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint">{{ _("Aucune tache pour l'instant.") }}</p>
+  {% endif %}
+</div>
+{% endfor %}
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("Membres") }}</h2><span class="dur">{{ vue.membres | length }}</span></div>
+  <p class="hint">{{ _("Chacun voit, pour les taches des autres, l'intitule, l'echeance, la duree prevue et l'avancement. Les notes, le temps passe et les fichiers restent prives. Les adresses mail ne sont pas affichees.") }}</p>
+  {% if proprio %}<p class="hint">{{ _("Pour ajouter quelqu'un, demande-lui son User ID : il est affiche en haut de sa page Projets.") }}</p>{% endif %}
+  {% for m in vue.membres %}
+  <div class="invite-ligne">
+    <div>{{ m.display_name }} <span class="hint">&middot; {{ _("proprietaire") if m.role == 'owner' else _("membre") }}</span></div>
+    {% if proprio and m.role != 'owner' %}
+    <form method="post" action="/projets/{{ projet.id }}/membres/{{ m.id }}/retirer"
+          data-confirm="{{ _("Retirer {0} du projet ? Ses taches en cours te reviennent (sans ses notes, son temps ni ses fichiers) ; ses taches terminees lui restent.", m.display_name) }}">{{ csrf_input(request) }}
+      <button class="btn btn-sm btn-danger" type="submit">{{ _("Retirer") }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  {% if vue.invitations %}
+    {% if proprio %}
+    <h3 class="spaced">{{ _("Invitations en attente") }}</h3>
+    {% for inv in vue.invitations %}
+    <div class="invite-ligne">
+      <div>{{ vue.codes_invites.get(inv.id, inv.invited_email) }} <span class="hint">&middot; {{ _("le {0}", (inv.invited_at | dt)) }}</span></div>
+      <form method="post" action="/projets/{{ projet.id }}/invitations/{{ inv.id }}/annuler">{{ csrf_input(request) }}
+        <button class="btn btn-sm" type="submit">{{ _("Annuler") }}</button>
+      </form>
+    </div>
+    {% endfor %}
+    {% else %}
+    <p class="hint spaced">{{ _("{0} invitation(s) en attente.", vue.invitations | length) }}</p>
+    {% endif %}
+  {% endif %}
+
+  {% if proprio %}
+  <form method="post" action="/projets/{{ projet.id }}/inviter" class="suspend-form spaced">{{ csrf_input(request) }}
+    <input type="text" name="code" required maxlength="20" autocomplete="off" spellcheck="false"
+           placeholder="{{ _("User ID de la personne, ex. Thomas0326") }}" aria-label="{{ _("User ID de la personne") }}">
+    <button class="btn btn-sm btn-primary" type="submit">{{ _("Inviter") }}</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("Reglages du projet") }}</h2></div>
+  <form method="post" action="/projets/{{ projet.id }}/mon-nom" class="suspend-form">{{ csrf_input(request) }}
+    <input type="text" name="display_name" maxlength="40" required value="{{ moi.display_name }}" aria-label="{{ _("Ton nom dans ce projet") }}">
+    <button class="btn btn-sm" type="submit">{{ _("Changer mon nom") }}</button>
+  </form>
+  {% if proprio %}
+  <form method="post" action="/projets/{{ projet.id }}/renommer" class="suspend-form spaced">{{ csrf_input(request) }}
+    <input type="text" name="name" maxlength="120" required value="{{ projet.name }}" aria-label="{{ _("Nom du projet") }}">
+    <button class="btn btn-sm" type="submit">{{ _("Renommer") }}</button>
+  </form>
+  <form method="post" action="/projets/{{ projet.id }}/supprimer" class="spaced"
+        data-confirm="{{ _("Supprimer ce projet ? Chacun garde ses taches, qui redeviennent personnelles.") }}">{{ csrf_input(request) }}
+    <button class="btn btn-sm btn-danger" type="submit">{{ _("Supprimer le projet") }}</button>
+  </form>
+  {% else %}
+  <form method="post" action="/projets/{{ projet.id }}/quitter" class="spaced"
+        data-confirm="{{ _("Quitter ce projet ? Tes taches en cours reviennent au proprietaire (sans tes notes, ton temps ni tes fichiers) ; tes taches terminees te restent.") }}">{{ csrf_input(request) }}
+    <button class="btn btn-sm btn-danger" type="submit">{{ _("Quitter le projet") }}</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

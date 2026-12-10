@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Modifier l'activite") if activity else _("Nouvelle activite") }} - Taskflow{% endblock %}
+{% block main_class %}narrow{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ _("Modifier l'activite") if activity else _("Nouvelle activite") }}</h1>
+    {% if not activity %}
+    <p>{{ _("Une plage occupee qui n'est pas du travail : elle reduit ta capacite du jour.") }}</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+<form method="post"
+      action="{{ '/activities/' ~ activity.id ~ '/edit' if activity else '/activities/new' }}">{{ csrf_input(request) }}
+
+  <div class="field">
+    <label for="title">{{ _("Intitule") }}</label>
+    <input type="text" id="title" name="title" required maxlength="200"
+           value="{{ activity.title if activity else '' }}"
+           placeholder="{{ _("ex. Volley, Coiffeur, Rendez-vous comptable") }}" autofocus>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label for="kind">{{ _("Type") }}</label>
+      <select id="kind" name="kind">
+        {% for k in kinds %}
+        <option value="{{ k }}" {{ 'selected' if activity and activity.kind == k }}>{{ _l(k) }}</option>
+        {% endfor %}
+        <option value="__other__">{{ _("Autre...") }}</option>
+      </select>
+      {# Champ libre revele par le choix « Autre... ». La valeur saisie est
+         reproposee dans la liste les fois suivantes. #}
+      <input type="text" id="kind_other" name="kind_other" maxlength="40"
+             class="hidden spaced" placeholder="{{ _("ex. Kine, Cours, Benevolat") }}">
+    </div>
+    <div class="field">
+      <label for="start_at">{{ _("Debut") }}</label>
+      <input type="datetime-local" id="start_at" name="start_at" required
+             value="{{ activity.start_at.strftime('%Y-%m-%dT%H:%M') if activity else (preset_day ~ 'T18:00' if preset_day else '') }}">
+      <p class="hint">
+        {{ _("Pour une serie, c'est la premiere seance : son heure vaut pour toutes les suivantes.") }}
+      </p>
+    </div>
+    <div class="field">
+      <label for="duration_minutes">{{ _("Duree") }}</label>
+      <select id="duration_minutes" name="duration_minutes" data-duration>
+        {% for value, label in duration_options() %}
+        <option value="{{ value }}"
+          {{ 'selected' if (activity.duration_minutes if activity else 60) == value }}>{{ label }}</option>
+        {% endfor %}
+        <option value="custom"
+          {{ 'selected' if activity and activity.duration_minutes not in duration_options() | map(attribute=0) | list }}>{{ _("Autre duree...") }}</option>
+      </select>
+      <input type="number" name="duration_minutes_custom" id="duration_minutes_custom"
+             min="5" max="1440" step="5" class="spaced hidden" placeholder="{{ _("minutes") }}"
+             value="{{ activity.duration_minutes if activity and activity.duration_minutes not in duration_options() | map(attribute=0) | list else '' }}">
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="repeat_kind">{{ _("Repetition") }}</label>
+    <select id="repeat_kind" name="repeat_kind">
+      <option value="none" {{ 'selected' if not activity or not activity.is_recurring }}>{{ _("Une seule fois") }}</option>
+      <option value="weekly" {{ 'selected' if activity and activity.is_recurring }}>{{ _("Chaque semaine") }}</option>
+    </select>
+  </div>
+
+  <div id="weekly-block" class="{{ '' if activity and activity.is_recurring else 'hidden' }}">
+    <div class="row">
+      <div class="field">
+        <label>{{ _("Jours de la semaine") }}</label>
+        <div class="weekdays">
+          {% for code, nom in [("0","lun"),("1","mar"),("2","mer"),("3","jeu"),
+                               ("4","ven"),("5","sam"),("6","dim")] %}
+          <label class="weekday">
+            <input type="checkbox" name="repeat_weekdays" value="{{ code }}"
+                   {{ 'checked' if activity and activity.is_recurring and activity.weekday_mask[code | int] == '1' }}>
+            <span>{{ days_fr[code | int] }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <p class="hint">
+          {{ _("Plusieurs jours possibles. Aucun jour coche retombe sur le jour de la premiere seance, plutot que de faire disparaitre la serie sans rien dire.") }}
+        </p>
+      </div>
+      <div class="field">
+        <label for="repeat_until">{{ _("Fin de serie (facultatif)") }}</label>
+        <input type="date" id="repeat_until" name="repeat_until"
+               value="{{ activity.repeat_until.isoformat() if activity and activity.repeat_until else '' }}">
+        <p class="hint">{{ _("Vide = la serie ne s'arrete pas.") }}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="notes">{{ _("Notes") }}</label>
+    <textarea id="notes" name="notes" rows="3">{{ activity.notes if activity else '' }}</textarea>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-primary" type="submit">{{ _("Enregistrer") }}</button>
+    {{ _("<a class=\"btn\" href=\"/activities\">Annuler</a>") }}
+  </div>
+</form>
+</div>
+
+{% if activity %}
+{% if next_slots %}
+<div class="card">
+  <div class="card-head"><h2>{{ _("Prochaines seances") }}</h2></div>
+  <ul class="tasklist">
+    {% for slot in next_slots %}
+    <li>
+      <div class="t-main">
+        <span class="t-title">{{ slot.day | day }}</span>
+        <span class="meta"><span>{{ slot.time_label }}</span></span>
+      </div>
+      <form method="post" action="/activities/{{ activity.id }}/skip">{{ csrf_input(request) }}
+        <input type="hidden" name="day" value="{{ slot.day.isoformat() }}">
+        <input type="hidden" name="redirect_to" value="/activities/{{ activity.id }}/edit">
+        <button class="btn btn-sm" type="submit">{{ _("Sauter") }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="hint">
+    {{ _("Sauter une seance rend sa capacite pleine a cette journee-la sans toucher au reste de la serie.") }}
+  </p>
+</div>
+{% endif %}
+
+{% if activity.skips %}
+<div class="card">
+  <div class="card-head"><h2>{{ _("Seances annulees") }}</h2></div>
+  <ul class="tasklist">
+    {% for skip in activity.skips %}
+    <li>
+      <div class="t-main"><span class="t-title">{{ skip.day | day }}</span></div>
+      <form method="post" action="/activities/{{ activity.id }}/unskip">{{ csrf_input(request) }}
+        <input type="hidden" name="day" value="{{ skip.day.isoformat() }}">
+        <input type="hidden" name="redirect_to" value="/activities/{{ activity.id }}/edit">
+        <button class="btn btn-sm" type="submit">{{ _("Retablir") }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("Supprimer") }}</h2></div>
+  <p class="hint">
+    {{ _("Toutes les seances disparaissent et les journees concernees retrouvent leur capacite pleine. Aucune tache n'est touchee.") }}
+  </p>
+  <form method="post" action="/activities/{{ activity.id }}/delete"
+        data-confirm="{{ _("Supprimer cette activite et toutes ses seances ?") }}">{{ csrf_input(request) }}
+    <button class="btn btn-danger" type="submit">{{ _("Supprimer l'activite") }}</button>
+  </form>
+</div>
+{% endif %}
+
+<script nonce="{{ csp_nonce(request) }}">
+{# Les jours de la semaine et la fin de serie n'ont de sens que pour une
+   repetition hebdomadaire : on les masque plutot que de les laisser
+   remplis et sans effet. #}
+(function () {
+  {# Type libre : le champ n'apparait que si « Autre... » est choisi, et il
+     devient obligatoire a ce moment-la -- sinon l'activite partirait avec un
+     type vide, qui retomberait silencieusement sur « Perso ». #}
+  (function () {
+    const kind = document.getElementById('kind');
+    const libre = document.getElementById('kind_other');
+    if (!kind || !libre) return;
+    function bascule() {
+      const autre = kind.value === '__other__';
+      libre.classList.toggle('hidden', !autre);
+      libre.required = autre;
+      if (autre) libre.focus();
+    }
+    kind.addEventListener('change', bascule);
+    bascule();
+  })();
+
+  const select = document.getElementById('repeat_kind');
+  const bloc = document.getElementById('weekly-block');
+  function sync() { bloc.classList.toggle('hidden', select.value !== 'weekly'); }
+  select.addEventListener('change', sync);
+  sync();
+})();
+
+{# Meme comportement que les listes de duree ailleurs dans l'application. #}
+document.querySelectorAll('select[data-duration]').forEach(function (select) {
+  const custom = document.getElementById(select.id + '_custom');
+  if (!custom) return;
+  function sync() {
+    custom.classList.toggle('hidden', select.value !== 'custom');
+    if (select.value === 'custom') custom.focus();
+  }
+  select.addEventListener('change', sync);
+  sync();
+});
+</script>
+{% endblock %}

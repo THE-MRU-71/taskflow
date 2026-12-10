@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Budget") }} - {{ projet.name }} - Taskflow{% endblock %}
+
+{# 3.3 : budget d'un projet. Tout vient de budget.synthese() (variable s) :
+   la page n'additionne rien elle-meme, l'export Excel lit la meme chose. #}
+{% block content %}
+{% set dev = projet.devise %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow"><a href="/projets">{{ _("Projets") }}</a> / <a href="/projets/{{ projet.id }}">{{ projet.name }}</a></span>
+    <h1>{{ _("Budget et participants") }}</h1>
+    <p>{{ _("Qui vient, a quel tarif, qui encaisse et qui a deja paye ; puis les depenses et le resultat.") }}</p>
+  </div>
+  <div class="page-actions">
+    {% set _m = modele_projet(projet.modele) %}{% if _m.guide %}<a class="btn btn-sm" href="/guides/{{ _m.guide }}?retour=/projets/{{ projet.id }}/budget">&#9654; {{ _("Guide d'utilisation : {0}", _(_m.label)) }}</a>{% endif %}
+    <a class="btn btn-sm" href="/projets/{{ projet.id }}">{{ _("Taches du projet") }}</a>
+    <a class="btn btn-sm btn-primary" href="/projets/{{ projet.id }}/budget/export.xlsx">{{ _("Telecharger en Excel") }}</a>
+  </div>
+</div>
+
+{% if flash %}
+<div class="notice{% if flash.kind == 'error' %} error{% endif %}">{{ flash.message }}</div>
+{% endif %}
+
+<div class="stats">
+  <div class="stat"><div class="value">{{ s.total.personnes }}</div><div class="label">{{ _("personnes") }}</div></div>
+  <div class="stat"><div class="value money">{{ s.total.du | argent(dev) }}</div><div class="label">{{ _("recette attendue") }}</div></div>
+  <div class="stat"><div class="value money">{{ s.total.paye | argent(dev) }}</div><div class="label">{{ _("encaisse ({0} %)", s.pour_cent) }}</div></div>
+  <div class="stat {{ 'danger' if s.total.reste > 0 }}"><div class="value money">{{ s.total.reste | argent(dev) }}</div><div class="label">{{ _("reste a encaisser") }}</div></div>
+</div>
+<div class="stats">
+  <div class="stat"><div class="value money">{{ s.depenses_engage | argent(dev) }}</div><div class="label">{{ _("depenses (reel si connu, sinon prevu)") }}</div></div>
+  <div class="stat"><div class="value money">{{ s.depenses_payees | argent(dev) }}</div><div class="label">{{ _("depenses deja payees") }}</div></div>
+  <div class="stat {{ 'danger' if s.resultat_prevu < 0 }}"><div class="value money">{{ s.resultat_prevu | argent(dev) }}</div><div class="label">{{ _("resultat prevu") }}</div></div>
+  <div class="stat {{ 'danger' if s.resultat_actuel < 0 }}"><div class="value money">{{ s.resultat_actuel | argent(dev) }}</div><div class="label">{{ _("resultat a ce jour") }}</div></div>
+</div>
+
+{# --- tarifs ---------------------------------------------------------- #}
+<div class="card" id="tarifs">
+  <div class="card-head"><h2>{{ _("Tarifs") }}</h2><span class="dur">{{ s.tarifs | length }}</span></div>
+  {% if not s.tarifs %}
+  <p class="hint">{{ _("Commence par les tarifs, par exemple Adulte a 1000 et Enfant a 500. Ensuite, chaque groupe indique combien de personnes il compte a chaque tarif.") }}</p>
+  {% endif %}
+  {% for x in s.tarifs %}
+    {% if proprio %}
+    <div class="tarif-ligne">
+      <form method="post" action="/projets/{{ projet.id }}/budget/tarifs/{{ x.tarif.id }}" class="tarif-form">{{ csrf_input(request) }}
+        <input type="text" name="name" maxlength="60" required value="{{ x.tarif.name }}" aria-label="{{ _("Nom du tarif") }}">
+        <input type="text" name="prix" inputmode="decimal" required value="{{ x.tarif.prix | saisie }}" aria-label="{{ _("Prix") }}" class="input-montant">
+        <button class="btn btn-sm" type="submit">{{ _("Enregistrer") }}</button>
+      </form>
+      <span class="tarif-total hint">{{ _("{0} pers. = {1}", x.personnes, (x.montant | argent(dev))) }}</span>
+      <form method="post" action="/projets/{{ projet.id }}/budget/tarifs/{{ x.tarif.id }}/supprimer"
+            data-confirm="{{ _("Supprimer ce tarif ? Les nombres de personnes saisis pour lui dans chaque groupe sont effaces.") }}">{{ csrf_input(request) }}
+        <button class="btn btn-sm btn-ghost" type="submit" aria-label="{{ _("Supprimer le tarif") }}" title="{{ _("Supprimer le tarif") }}">&times;</button>
+      </form>
+    </div>
+    {% else %}
+    <div class="invite-ligne">
+      <div>{{ x.tarif.name }} <span class="hint">&middot; {{ x.tarif.prix | argent(dev) }}</span></div>
+      <div class="hint">{{ _("{0} pers. = {1}", x.personnes, (x.montant | argent(dev))) }}</div>
+    </div>
+    {% endif %}
+  {% endfor %}
+  {% if proprio %}
+  <form method="post" action="/projets/{{ projet.id }}/budget/tarifs" class="tarif-form spaced">{{ csrf_input(request) }}
+    <input type="text" name="name" maxlength="60" required placeholder="{{ _("ex. Adulte") }}" aria-label="{{ _("Nom du tarif") }}">
+    <input type="text" name="prix" inputmode="decimal" required placeholder="{{ _("ex. 1000") }}" aria-label="{{ _("Prix") }}" class="input-montant">
+    <button class="btn btn-sm btn-primary" type="submit">{{ _("Ajouter le tarif") }}</button>
+  </form>
+  <form method="post" action="/projets/{{ projet.id }}/budget/devise" class="tarif-form spaced">{{ csrf_input(request) }}
+    <label for="devise" class="hint">{{ _("Devise affichee") }}</label>
+    <input type="text" id="devise" name="devise" maxlength="8" value="{{ dev }}" class="input-devise">
+    <button class="btn btn-sm" type="submit">{{ _("Enregistrer") }}</button>
+  </form>
+  {% endif %}
+</div>
+
+{# --- groupes, par responsable ---------------------------------------- #}
+{% for bloc in s.blocs %}
+<div class="card">
+  <div class="card-head">
+    <div><span class="eyebrow">{{ _("Responsable du groupe") }}</span><h2>{{ bloc.responsable }}</h2></div>
+    <span class="dur">{{ _("{0} pers.", bloc.total.personnes) }}</span>
+  </div>
+  <div class="table-scroll">
+    <table class="budget-table">
+      <thead><tr>
+        <th>{{ _("Groupe") }}</th>
+        {% for x in s.tarifs %}<th class="num">{{ x.tarif.name }}</th>{% endfor %}
+        <th class="num">{{ _("Du") }}</th><th class="num">{{ _("Paye") }}</th><th class="num">{{ _("Reste") }}</th>
+      </tr></thead>
+      <tbody>
+      {% for l in bloc.groupes %}
+      <tr id="groupe-{{ l.groupe.id }}" class="{{ 'solde' if l.solde }}">
+        <td><a href="/projets/{{ projet.id }}/budget/groupes/{{ l.groupe.id }}">{{ l.groupe.name }}</a>{% if l.solde %} <span class="badge-ok" title="{{ _("tout est paye") }}">&#10003;</span>{% endif %}</td>
+        {% for x in s.tarifs %}<td class="num">{{ l.quantites.get(x.tarif.id) or "" }}</td>{% endfor %}
+        <td class="num">{{ l.du | argent }}</td>
+        <td class="num">{{ l.paye | argent }}</td>
+        <td class="num {{ 'late' if l.reste > 0 }}">{{ l.reste | argent }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot><tr>
+        <td>{{ _("Sous-total") }}</td>
+        {% for x in s.tarifs %}<td class="num">{{ bloc.total.par_tarif.get(x.tarif.id) or "" }}</td>{% endfor %}
+        <td class="num">{{ bloc.total.du | argent }}</td>
+        <td class="num">{{ bloc.total.paye | argent }}</td>
+        <td class="num">{{ bloc.total.reste | argent }}</td>
+      </tr></tfoot>
+    </table>
+  </div>
+</div>
+{% endfor %}
+
+{% if s.blocs %}
+<div class="card">
+  <div class="table-scroll">
+    <table class="budget-table total">
+      <thead><tr>
+        <th>{{ _("Total") }}</th>
+        {% for x in s.tarifs %}<th class="num">{{ x.tarif.name }}</th>{% endfor %}
+        <th class="num">{{ _("Du") }}</th><th class="num">{{ _("Paye") }}</th><th class="num">{{ _("Reste") }}</th>
+      </tr></thead>
+      <tbody><tr>
+        <td>{{ _("{0} pers.", s.total.personnes) }}</td>
+        {% for x in s.tarifs %}<td class="num">{{ x.personnes or "" }}</td>{% endfor %}
+        <td class="num">{{ s.total.du | argent(dev) }}</td>
+        <td class="num">{{ s.total.paye | argent(dev) }}</td>
+        <td class="num">{{ s.total.reste | argent(dev) }}</td>
+      </tr></tbody>
+    </table>
+  </div>
+  <div class="progress-line spaced">
+    <div class="progress"><div class="progress-fill{{ ' full' if s.pour_cent >= 100 }}" style="width: {{ [s.pour_cent, 100] | min }}%"></div></div>
+    <span class="progress-pct">{{ s.pour_cent }} %</span>
+  </div>
+</div>
+{% endif %}
+
+<div class="card" id="nouveau-groupe">
+  <div class="card-head"><h2>{{ _("Ajouter un groupe") }}</h2></div>
+  <p class="hint">{{ _("Un groupe = une ligne de ton tableau : une famille, des amis, des collegues. Note seulement le nom du groupe et le nombre de personnes par tarif, pas la liste des invites.") }}</p>
+  <form method="post" action="/projets/{{ projet.id }}/budget/groupes">{{ csrf_input(request) }}
+    <div class="row">
+      <div class="field">
+        <label for="g-nom">{{ _("Nom du groupe") }}</label>
+        <input type="text" id="g-nom" name="name" maxlength="80" required placeholder="{{ _("ex. Famille Dupont") }}">
+      </div>
+      {% if proprio %}
+      <div class="field">
+        <label for="g-resp">{{ _("Responsable (qui encaisse)") }}</label>
+        <select id="g-resp" name="responsable_id">
+          {% for m in membres %}<option value="{{ m.id }}" {{ 'selected' if m.id == moi.id }}>{{ m.display_name }}</option>{% endfor %}
+          <option value="0">{{ _("Quelqu'un d'autre (nom ci-dessous)") }}</option>
+        </select>
+      </div>
+      {% endif %}
+    </div>
+    {% if proprio %}
+    <div class="field">
+      <label for="g-resp-nom">{{ _("Nom du responsable, s'il n'a pas de compte") }}</label>
+      <input type="text" id="g-resp-nom" name="responsable_nom" maxlength="40" placeholder="{{ _("ex. Jean Dupont") }}">
+    </div>
+    {% endif %}
+    {% if s.tarifs %}
+    <div class="quantites">
+      {% for x in s.tarifs %}
+      <div class="field">
+        <label for="g-q-{{ x.tarif.id }}">{{ x.tarif.name }} <span class="hint">{{ x.tarif.prix | argent(dev) }}</span></label>
+        <input type="number" id="g-q-{{ x.tarif.id }}" name="q_{{ x.tarif.id }}" min="0" max="10000" inputmode="numeric" placeholder="0">
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="field">
+      <label for="g-note">{{ _("Note (facultatif)") }}</label>
+      <textarea id="g-note" name="note" rows="2" maxlength="2000"></textarea>
+    </div>
+    <div class="actions"><button class="btn btn-primary btn-sm" type="submit">{{ _("Ajouter le groupe") }}</button></div>
+  </form>
+</div>
+
+{# --- depenses -------------------------------------------------------- #}
+<div class="card" id="depenses">
+  <div class="card-head"><h2>{{ _("Depenses") }}</h2><span class="dur">{{ s.depenses_engage | argent(dev) }}</span></div>
+  {% if not s.depenses %}
+  <p class="hint">{{ _("Salle, DJ, traiteur, decoration... Le prevu sert au budget ; le reel, une fois connu, le remplace dans le resultat.") }}</p>
+  {% endif %}
+  {% if proprio %}
+    {% for d in s.depenses %}
+    <div class="depense-ligne">
+      <form method="post" action="/projets/{{ projet.id }}/budget/depenses/{{ d.id }}" class="depense-form">{{ csrf_input(request) }}
+        <input type="text" name="libelle" maxlength="120" required value="{{ d.libelle }}" aria-label="{{ _("Libelle") }}" class="dep-libelle">
+        <input type="text" name="categorie" maxlength="40" value="{{ d.categorie }}" placeholder="{{ _("Categorie") }}" aria-label="{{ _("Categorie") }}" class="dep-cat">
+        <label class="dep-montant"><span class="hint">{{ _("Prevu") }}</span><input type="text" name="prevu" inputmode="decimal" value="{{ d.prevu | saisie }}" class="input-montant"></label>
+        <label class="dep-montant"><span class="hint">{{ _("Reel") }}</span><input type="text" name="reel" inputmode="decimal" value="{{ d.reel | saisie }}" class="input-montant"></label>
+        <label class="check"><input type="checkbox" name="payee" value="1" {{ 'checked' if d.payee }}> <span>{{ _("payee") }}</span></label>
+        <input type="text" name="note" maxlength="200" value="{{ d.note }}" placeholder="{{ _("Note") }}" aria-label="{{ _("Note") }}" class="dep-note">
+        <button class="btn btn-sm" type="submit">{{ _("Enregistrer") }}</button>
+      </form>
+      <form method="post" action="/projets/{{ projet.id }}/budget/depenses/{{ d.id }}/supprimer"
+            data-confirm="{{ _("Supprimer cette depense ?") }}">{{ csrf_input(request) }}
+        <button class="btn btn-sm btn-ghost" type="submit" aria-label="{{ _("Supprimer la depense") }}" title="{{ _("Supprimer la depense") }}">&times;</button>
+      </form>
+    </div>
+    {% endfor %}
+    <form method="post" action="/projets/{{ projet.id }}/budget/depenses" class="depense-form nouvelle spaced">{{ csrf_input(request) }}
+      <input type="text" name="libelle" maxlength="120" required placeholder="{{ _("ex. Location de la salle") }}" aria-label="{{ _("Libelle") }}" class="dep-libelle">
+      <input type="text" name="categorie" maxlength="40" placeholder="{{ _("Categorie") }}" aria-label="{{ _("Categorie") }}" class="dep-cat">
+      <label class="dep-montant"><span class="hint">{{ _("Prevu") }}</span><input type="text" name="prevu" inputmode="decimal" class="input-montant"></label>
+      <label class="dep-montant"><span class="hint">{{ _("Reel") }}</span><input type="text" name="reel" inputmode="decimal" class="input-montant"></label>
+      <label class="check"><input type="checkbox" name="payee" value="1"> <span>{{ _("payee") }}</span></label>
+      <button class="btn btn-sm btn-primary" type="submit">{{ _("Ajouter la depense") }}</button>
+    </form>
+  {% elif s.depenses %}
+    <div class="table-scroll">
+      <table class="budget-table">
+        <thead><tr><th>{{ _("Depense") }}</th><th>{{ _("Categorie") }}</th><th class="num">{{ _("Prevu") }}</th><th class="num">{{ _("Reel") }}</th><th>{{ _("Payee") }}</th></tr></thead>
+        <tbody>
+        {% for d in s.depenses %}
+        <tr><td>{{ d.libelle }}</td><td>{{ d.categorie }}</td><td class="num">{{ d.prevu | argent }}</td>
+            <td class="num">{{ d.reel | argent if d.reel is not none else "" }}</td><td>{{ "&#10003;" | safe if d.payee }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+  {% if s.depenses %}
+  <table class="kv spaced">
+    <tr><td>{{ _("Total prevu") }}</td><td>{{ s.depenses_prevu | argent(dev) }}</td></tr>
+    <tr><td>{{ _("Total reel connu") }}</td><td>{{ s.depenses_reel | argent(dev) }}</td></tr>
+    <tr><td>{{ _("Deja payees") }}</td><td>{{ s.depenses_payees | argent(dev) }}</td></tr>
+  </table>
+  {% endif %}
+  {% if not proprio %}<p class="hint spaced">{{ _("Seul le proprietaire du projet modifie les tarifs et les depenses.") }}</p>{% endif %}
+</div>
+{% endblock %}

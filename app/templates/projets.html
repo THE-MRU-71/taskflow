@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Projets - Taskflow") }}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+
+{# 3.0 : projets partages. La liste ne montre que les projets dont le compte
+   est membre, et les invitations adressees a SON adresse confirmee. #}
+{% block content %}
+<div class="page-head page-head-userid">
+  <div>
+    <h1>{{ _("Projets") }}</h1>
+    <p>{{ _("Pour un evenement ou un dossier a plusieurs : chacun recoit ses taches dans son tableau de bord et son Planning, et tout le monde suit l'avancement.") }}</p>
+  </div>
+  {# 3.5 : le User ID du compte, a donner a quelqu'un pour qu'il nous
+     ajoute a son projet. Un clic sur le code le copie. #}
+  {% if user.user_code %}
+  <div class="user-id">
+    <span class="user-id-label">{{ _("User ID") }}
+      <span class="info-bulle" tabindex="0" role="note"
+            aria-label="{{ _("C'est ce que tu partages a une autre personne pour qu'elle t'ajoute a son projet.") }}">?<span class="info-bulle-texte" aria-hidden="true">{{ _("C'est ce que tu partages a une autre personne pour qu'elle t'ajoute a son projet.") }}</span></span>
+    </span>
+    <button type="button" class="user-id-code" id="user-id-code" data-code="{{ user.user_code }}"
+            title="{{ _("Cliquer pour copier") }}">{{ user.user_code }}</button>
+    <span class="user-id-copie hint hidden" id="user-id-copie">{{ _("Copie !") }}</span>
+  </div>
+  {% endif %}
+</div>
+
+{% if flash %}
+<div class="notice{% if flash.kind == 'error' %} error{% endif %}">{{ flash.message }}</div>
+{% endif %}
+
+{% for inv in invitations %}
+<div class="card projet-invitation">
+  <div class="card-head"><div><span class="eyebrow">{{ _("Invitation") }}</span>
+    <h2>{{ inv.project.name }}</h2></div></div>
+  <p class="hint">{{ _("Les autres membres verront le nom que tu choisis ici, pas ton adresse mail. Ils verront aussi l'intitule, l'echeance, la duree prevue et l'avancement des taches qu'on te confie dans ce projet ; tes notes, ton temps passe et tes fichiers restent prives.") }}</p>
+  <form method="post" action="/projets/invitations/{{ inv.id }}/accepter" class="invite-form">{{ csrf_input(request) }}
+    <div class="field">
+      <label for="inv-nom-{{ inv.id }}">{{ _("Ton nom dans ce projet") }}</label>
+      <input type="text" id="inv-nom-{{ inv.id }}" name="display_name" maxlength="40" value="{{ nom_defaut }}" required>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary btn-sm" type="submit">{{ _("Rejoindre le projet") }}</button>
+    </div>
+  </form>
+  <form method="post" action="/projets/invitations/{{ inv.id }}/refuser" class="spaced">{{ csrf_input(request) }}
+    <button class="btn btn-ghost btn-sm" type="submit">{{ _("Refuser") }}</button>
+  </form>
+</div>
+{% endfor %}
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("Mes projets") }}</h2><span class="dur">{{ mes_projets | length }}</span></div>
+  {% for p in mes_projets %}
+  <a class="projet-ligne" href="/projets/{{ p.projet.id }}">
+    <span class="projet-nom">{{ p.projet.name }}
+      <span class="hint">{{ _(modele_projet(p.projet.modele).label) }} &middot; {{ _("proprietaire") if p.moi.role == 'owner' else _("membre") }} &middot; {{ _("{0} membre(s)", p.membres) }}{% if p.a_moi %} &middot; {{ _("{0} tache(s) pour toi", p.a_moi) }}{% endif %}</span>
+    </span>
+    <span class="progress-line">
+      <span class="progress"><span class="progress-fill{{ ' full' if p.total and p.faites == p.total }}" style="width: {{ (p.faites * 100 / p.total) | round | int if p.total else 0 }}%"></span></span>
+      <span class="progress-pct">{{ p.faites }}/{{ p.total }}</span>
+    </span>
+  </a>
+  {% else %}
+  <p class="hint">{{ _("Aucun projet pour l'instant. Cree le premier ci-dessous, ou attends une invitation.") }}</p>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("Nouveau projet") }}</h2></div>
+  <form method="post" action="/projets/nouveau">{{ csrf_input(request) }}
+    {# 3.5 : categorie = modele du projet (app/modeles_projet.py). Elle
+       decide des modules de la page, par exemple le budget d'une fete. #}
+    <div class="field">
+      <label for="p-modele">{{ _("Categorie") }}</label>
+      <select id="p-modele" name="modele">
+        {% for cle, m in modeles_projet.items() %}
+        <option value="{{ cle }}" data-exemple="{{ _(m.exemple_nom) }}" data-description="{{ _(m.description) }}">{{ _(m.label) }}</option>
+        {% endfor %}
+      </select>
+      <p class="hint" id="p-modele-description">{{ _((modeles_projet.values() | first).description) }}</p>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="p-nom">{{ _("Nom du projet") }}</label>
+        <input type="text" id="p-nom" name="name" maxlength="120" required placeholder="{{ _((modeles_projet.values() | first).exemple_nom) }}">
+      </div>
+      <div class="field">
+        <label for="p-moi">{{ _("Ton nom dans ce projet") }}</label>
+        <input type="text" id="p-moi" name="display_name" maxlength="40" value="{{ nom_defaut }}" required>
+      </div>
+    </div>
+    <p class="hint">{{ _("Les personnes invitees doivent avoir un compte Taskflow : tu les ajoutes avec leur User ID. Une invitation reste valable {0} jours.", jours_invitation) }}</p>
+    <div class="actions"><button class="btn btn-primary" type="submit">{{ _("Creer le projet") }}</button></div>
+  </form>
+</div>
+<script nonce="{{ csp_nonce(request) }}">
+(function () {
+  {# Categorie : l'exemple du nom et la description suivent le choix. #}
+  const sel = document.getElementById('p-modele');
+  const nom = document.getElementById('p-nom');
+  const desc = document.getElementById('p-modele-description');
+  if (!sel) return;
+  sel.addEventListener('change', function () {
+    const o = sel.options[sel.selectedIndex];
+    nom.placeholder = o.dataset.exemple;
+    desc.textContent = o.dataset.description;
+  });
+})();
+(function () {
+  const btn = document.getElementById('user-id-code');
+  const ok = document.getElementById('user-id-copie');
+  if (!btn || !navigator.clipboard) return;
+  btn.addEventListener('click', function () {
+    navigator.clipboard.writeText(btn.dataset.code).then(function () {
+      ok.classList.remove('hidden');
+      setTimeout(function () { ok.classList.add('hidden'); }, 1500);
+    });
+  });
+})();
+</script>
+{% endblock %}

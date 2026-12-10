@@ -1,0 +1,11 @@
+{# Interrupteur FR / EN, meme allure que les interrupteurs OUI / NON.
+   Un vrai formulaire : il marche sans JavaScript, et le choix est garde
+   (cookie, et compte si connecte). Les libelles FR / EN ne se traduisent
+   pas : chacun doit reconnaitre sa langue quelle que soit celle affichee. #}
+<form class="switch langswitch" method="post" action="/lang" aria-label="Langue / Language">{{ csrf_input(request) }}
+  <input type="hidden" name="next" value="{{ request.url.path }}{{ '?' ~ request.url.query if request.url.query }}">
+  <button type="submit" name="lang" value="fr" class="{{ 'on' if langue() == 'fr' }}" lang="fr"
+          title="Français" {% if langue() == 'fr' %}aria-current="true"{% endif %}>FR</button>
+  <button type="submit" name="lang" value="en" class="{{ 'on' if langue() == 'en' }}" lang="en"
+          title="English" {% if langue() == 'en' %}aria-current="true"{% endif %}>EN</button>
+</form>

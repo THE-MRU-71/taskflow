@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Mise a jour - Taskflow") }}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+
+{# Reserve au compte ADMIN_EMAIL. Cette page ne fait que DEMANDER : la mise a
+   jour est appliquee par le service root taskflow-update (voir
+   taskflow-update.sh et app/updater.py). #}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">{{ _("Administration") }}</span>
+    <h1>{{ _("Mettre a jour Taskflow") }}</h1>
+    <p>{{ _("Version installee : <strong>{0}</strong>", (etat.installed | version if etat.installed else _("inconnue"))) }}</p>
+  </div>
+</div>
+
+{% if flash %}
+<div class="notice{% if flash.kind == 'error' %} error{% endif %}">{{ flash.message }}</div>
+{% endif %}
+
+{% if not service_ok %}
+<div class="notice error">
+  {{ _("Le bouton de mise a jour n'est pas installe sur ce serveur. Installe avec le script Proxmox : tape <code>update</code> dans la console du conteneur. Installe a la main : lance une fois <code>bash install.sh</code>, les mises a jour suivantes pourront passer par cette page.") }}
+</div>
+{% endif %}
+
+<div class="card" id="update-live"
+     data-requested-at="{{ requested_at }}" data-requested="{{ requested }}"
+     data-installed="{{ etat.installed or '' }}"
+     {% if etat.pending or etat.state == "en_cours" %}data-active="1"{% endif %}>
+  <div class="card-head"><h2>{{ _("Suivi") }}</h2></div>
+  <p id="update-message">
+    {% if etat.pending %}{{ _("Demande transmise, en attente de prise en charge...") }}
+    {% elif etat.state == "en_cours" %}{{ etat.message }}
+    {% elif etat.state == "ok" %}{{ _("Derniere mise a jour : {0} ({1})", (etat.message), (etat.at | replace("T", " "))) }}
+    {% elif etat.state == "echec" %}{{ _("Derniere mise a jour en echec : {0} ({1})", (etat.message), (etat.at | replace("T", " "))) }}
+    {% else %}{{ _("Aucune mise a jour lancee depuis cette page pour l'instant.") }}{% endif %}
+  </p>
+  <details {% if etat.state == "echec" %}open{% endif %}>
+    <summary class="hint">{{ _("Journal de la derniere mise a jour") }}</summary>
+    <pre class="update-log" id="update-log">{{ journal or _("(vide)") }}</pre>
+  </details>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>{{ _("Depuis GitHub") }}</h2>
+    {% if github.repo %}<span class="dur">{{ github.repo }}</span>{% endif %}
+  </div>
+  {% if github.release %}
+  <table class="kv prose">
+    <tr><td>{{ _("Derniere release") }}</td>
+      <td><span class="tag">{{ github.release.version | version }}</span>
+        {% if github.release.published %}<span class="hint">{{ _("publiee le {0}", (github.release.published)) }}</span>{% endif %}
+        {% if github.release.url %}<br><a href="{{ github.release.url }}" target="_blank" rel="noopener noreferrer">{{ _("Voir les notes de version") }}</a>{% endif %}
+      </td></tr>
+  </table>
+  {% if github.newer and github.release.asset_ok %}
+  <form method="post" action="/admin/mise-a-jour" class="spaced"
+        data-confirm="{{ _("Telecharger et installer la version {0} ? Le service redemarre : les personnes connectees verront la page se recharger.", github.release.version | version) }}">{{ csrf_input(request) }}
+    <input type="hidden" name="github" value="{{ github.release.version }}">
+    <button class="btn btn-primary btn-sm" type="submit"
+            {% if not service_ok or etat.pending or etat.state == "en_cours" %}disabled{% endif %}>
+      {{ _("Installer la version {0}", github.release.version | version) }}
+    </button>
+  </form>
+  {% elif github.newer %}
+  <p class="hint spaced">{{ _("Cette release n'a pas d'archive taskflow-v{0}.tar.gz jointe : rien a installer pour l'instant.", (github.release.version)) }}</p>
+  {% else %}
+  <p class="hint spaced">{{ _("Taskflow est a jour.") }}</p>
+  {% endif %}
+  {% elif github.erreur %}
+  <p class="hint">{{ _("GitHub n'a pas pu etre interroge : {0}", (github.erreur)) }}</p>
+  {% else %}
+  <p class="hint">{{ _("Pas encore verifie.") }}</p>
+  {% endif %}
+  <form method="post" action="/admin/mise-a-jour/verifier" class="spaced">{{ csrf_input(request) }}
+    <button class="btn btn-sm" type="submit">{{ _("Verifier maintenant") }}</button>
+    {% if github.checked %}<span class="hint">{{ _("Derniere verification : {0}", (github.checked)) }}</span>{% endif %}
+  </form>
+  <p class="hint spaced">{{ _("Le telechargement est fait par le service de mise a jour, en root, depuis le depot de UPDATE_REPO (.env). L'empreinte sha256 publiee est verifiee avant toute installation, et la version precedente est reinstallee automatiquement si la nouvelle ne demarre pas.") }}</p>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("Archives disponibles") }}</h2></div>
+  {% if archives %}
+  <table class="kv prose">
+    {% for a in archives %}
+    <tr>
+      <td><span class="tag">{{ a.version | version }}</span><br><span class="hint">{{ _("{0} Mo", (a.size_mb)) }}</span></td>
+      <td>
+        {% if a.rank == "current" %}
+          <span class="hint">{{ _("Version installee.") }}</span>
+        {% else %}
+        <form method="post" action="/admin/mise-a-jour"
+              data-confirm="{{ (_("Installer la version {0} ? Le service redemarre : les personnes connectees verront la page se recharger.", a.version | version) if a.rank == 'newer' else _("Revenir a la version {0} ? Le service redemarre : les personnes connectees verront la page se recharger.", a.version | version)) }}">{{ csrf_input(request) }}
+          <input type="hidden" name="archive" value="{{ a.name }}">
+          <button class="btn {{ 'btn-primary' if a.rank == 'newer' else '' }} btn-sm" type="submit"
+                  {% if not service_ok or etat.pending or etat.state == "en_cours" %}disabled{% endif %}>
+            {{ _("Mettre a jour") if a.rank == "newer" else _("Revenir a cette version") }}
+          </button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="hint">{{ _("Aucune archive dans <code>{0}</code>.", (updates_dir)) }}</p>
+  {% endif %}
+  <p class="hint spaced">
+    {{ _("Depose l'archive depuis ton PC (PowerShell), puis recharge cette page :") }}
+  </p>
+  <pre class="update-log">scp taskflow-vX.Y.tar.gz root@IP_DU_SERVEUR:{{ updates_dir }}/</pre>
+  <p class="hint">
+    {{ _("Seul root peut deposer une archive : l'application ne peut que choisir parmi celles-ci. Les 3 plus recentes sont gardees pour pouvoir revenir en arriere.") }}
+  </p>
+</div>
+
+<script src="{{ asset('admin-update.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}{{ _("Candidatures - Taskflow") }}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+
+{# Panneau reserve au compte ADMIN_EMAIL (admin_user dans main.py).
+   Il ne montre que les demandes adressees a l'administrateur et des
+   totaux : aucun detail sur un compte existant (page confidentialite). #}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">{{ _("Administration") }}</span>
+    <h1>{{ _("Candidatures et invitations") }}</h1>
+    <p>
+      {% if instance.mode == "candidature" %}{{ _("Les nouvelles personnes entrent sur demande : tu acceptes, une invitation part par mail.") }}
+      {% elif instance.mode == "open" %}{{ _("Inscriptions libres (REGISTRATION_MODE=open) : le formulaire de demande est desactive, les invitations directes fonctionnent.") }}
+      {% else %}{{ _("Inscriptions fermees (REGISTRATION_MODE=closed) : seules les invitations directes permettent d'entrer.") }}{% endif %}
+    </p>
+  </div>
+</div>
+
+{% if flash %}
+<div class="notice{% if flash.kind == 'error' %} error{% endif %}">{{ flash.message }}</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("A traiter") }}</h2><span class="dur">{{ pending | length }}</span></div>
+  {% for d in pending %}
+  <div class="demande">
+    <div class="demande-tete">
+      <strong>{{ d.name }}</strong> <span class="hint">{{ d.email }}</span>
+      <span class="hint">{{ _("le {0}", (d.confirmed_at | dt)) }}</span>
+      {% set attente = (maintenant - d.confirmed_at).days %}
+      {% if attente >= 1 %}<span class="attente {{ 'vieille' if attente >= 3 }}">{{ _("en attente depuis {0} jour(s)", attente) }}</span>{% endif %}
+    </div>
+    <table class="kv prose">
+      <tr><td>{{ _("Activite") }}</td><td>{{ _(activites.get(d.activity, "")) if activites.get(d.activity) else "-" }}{% if d.activity_other %} ({{ d.activity_other }}){% endif %}</td></tr>
+      <tr><td>{{ _("Outil actuel") }}</td><td>{{ _(outils[d.current_tool]) if d.current_tool in outils else "-" }}</td></tr>
+      <tr><td>{{ _("Connu par") }}</td><td>{{ _(sources[d.source]) if d.source in sources else "-" }}{% if d.referrer %} ({{ d.referrer }}){% endif %}</td></tr>
+      <tr><td>{{ _("Retour d'experience") }}</td><td>{{ _("D'accord pour un retour") if d.feedback_ok else _("Non") }}</td></tr>
+      <tr><td>{{ _("Langue") }}</td><td>{{ "Français" if d.lang == "fr" else "English" }}</td></tr>
+    </table>
+    <p class="demande-texte">{{ d.usage_text }}</p>
+    <form method="post" action="/admin/candidatures/{{ d.id }}/note" class="note-form">{{ csrf_input(request) }}
+      <label for="note-{{ d.id }}" class="eyebrow">{{ _("Note privee") }}</label>
+      <div class="note-row">
+        <textarea id="note-{{ d.id }}" name="note" rows="1" maxlength="1000"
+                  placeholder="{{ _("Visible de toi seul, effacee avec la demande (ex. vu au salon, client de X)") }}">{{ d.admin_note }}</textarea>
+        <button class="btn btn-sm" type="submit">{{ _("Enregistrer") }}</button>
+      </div>
+    </form>
+    <div class="actions">
+      <form method="post" action="/admin/candidatures/{{ d.id }}/accepter">{{ csrf_input(request) }}
+        <button class="btn btn-primary btn-sm" type="submit">{{ _("Accepter et inviter") }}</button>
+      </form>
+      <form method="post" action="/admin/candidatures/{{ d.id }}/refuser" class="refus">{{ csrf_input(request) }}
+        <label class="check"><input type="checkbox" name="notify" value="1" checked> <span>{{ _("prevenir par mail") }}</span></label>
+        <button class="btn btn-sm" type="submit">{{ _("Refuser") }}</button>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <p class="hint">{{ _("Aucune demande en attente.") }}</p>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("Inviter directement") }}</h2></div>
+  <p class="hint">{{ _("Pour quelqu'un que tu connais : pas de formulaire, l'invitation part tout de suite.") }}</p>
+  <form method="post" action="/admin/invitations/nouvelle" class="invite-form">{{ csrf_input(request) }}
+    <div class="field">
+      <label for="inv-email">{{ _("Adresse mail") }}</label>
+      <input type="email" id="inv-email" name="email" maxlength="255" required>
+    </div>
+    <div class="field">
+      <label for="inv-name">{{ _("Prenom (facultatif)") }}</label>
+      <input type="text" id="inv-name" name="name" maxlength="80">
+    </div>
+    <div class="field">
+      <label for="inv-lang">{{ _("Langue") }}</label>
+      <select id="inv-lang" name="lang"><option value="fr">Français</option><option value="en">English</option></select>
+    </div>
+    <div class="actions"><button class="btn btn-primary btn-sm" type="submit">{{ _("Envoyer l'invitation") }}</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("Invitations envoyees") }}</h2><span class="dur">{{ invites | length }}</span></div>
+  {% for d in invites %}
+  <div class="invite-ligne">
+    <div>
+      <strong>{{ d.name or d.email }}</strong>{% if d.name %} <span class="hint">{{ d.email }}</span>{% endif %}<br>
+      <span class="hint">
+        {% if expiree(d) %}{{ _("expiree depuis le {0}", (expire_le(d) | dt)) }}
+        {% else %}{{ _("valable jusqu'au {0}", (expire_le(d) | dt)) }}{% endif %}
+      </span>
+    </div>
+    <div class="actions">
+      <form method="post" action="/admin/invitations/{{ d.id }}/renvoyer">{{ csrf_input(request) }}
+        <button class="btn btn-sm" type="submit">{{ _("Renvoyer") }}</button>
+      </form>
+      <form method="post" action="/admin/invitations/{{ d.id }}/annuler"
+            data-confirm="{{ _("Annuler cette invitation ? Le lien envoye ne fonctionnera plus.") }}">{{ csrf_input(request) }}
+        <button class="btn btn-sm btn-danger" type="submit">{{ _("Annuler") }}</button>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <p class="hint">{{ _("Aucune invitation en cours. Une invitation utilisee disparait d'ici : le compte existe.") }}</p>
+  {% endfor %}
+</div>
+
+{% if refused %}
+<div class="card">
+  <div class="card-head"><h2>{{ _("Refusees") }}</h2></div>
+  <p class="hint">{{ _("Effacees automatiquement {0} jours apres le refus.", keep_days) }}</p>
+  {% for d in refused %}
+  <div class="invite-ligne">
+    <div><strong>{{ d.name }}</strong> <span class="hint">{{ d.email }} · {{ _("le {0}", (d.decided_at | dt)) }}</span></div>
+    <form method="post" action="/admin/invitations/{{ d.id }}/annuler">{{ csrf_input(request) }}
+      <button class="btn btn-sm" type="submit">{{ _("Effacer maintenant") }}</button>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head">
+    <div><span class="eyebrow">{{ _("Phase de test") }}</span>
+    <h2>{{ _("Les estimations s'ameliorent-elles ?") }}</h2></div>
+  </div>
+  <p class="hint">{{ _("Ecart moyen entre duree estimee et temps reel, tous comptes confondus, sur les taches terminees de chaque mois. Si l'apprentissage fonctionne, les barres raccourcissent.") }}</p>
+  {% if precision | selectattr("ecart") | list %}{{ m.precision_bars(precision) }}
+  {% else %}<p class="hint">{{ _("Pas encore de tache terminee avec une duree estimee et un temps reel.") }}</p>{% endif %}
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div><span class="eyebrow">{{ _("Phase de test") }}</span>
+    <h2>{{ _("Le Planning sert-il ?") }}</h2></div>
+  </div>
+  <p class="hint">{{ _("Decalages proposes par le Planning et decalages appliques, par mois. Compteurs anonymes : aucun lien avec un compte.") }}</p>
+  <table class="kv">
+    {% for c in compteurs %}
+    <tr><td>{{ nom_mois(c.mois) }}</td><td>{{ _("{0} applique(s) sur {1} propose(s)", c.appliques, c.proposes) }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("Comptes suspendus") }}</h2><span class="dur">{{ suspendus | length }}</span></div>
+  <p class="hint">{{ _("En cas d'abus : plus de connexion ni de mails, toutes les sessions sont fermees, les donnees restent. Reversible a tout moment.") }}</p>
+  <form method="post" action="/admin/comptes/suspendre" class="suspend-form"
+        data-confirm="{{ _("Suspendre ce compte ? La personne ne pourra plus se connecter.") }}">{{ csrf_input(request) }}
+    <input type="email" name="email" required maxlength="255" placeholder="{{ _("Adresse du compte") }}" aria-label="{{ _("Adresse du compte") }}">
+    <button class="btn btn-sm btn-danger" type="submit">{{ _("Suspendre") }}</button>
+  </form>
+  {% for c in suspendus %}
+  <div class="invite-ligne">
+    <div>{{ c.email }} <span class="hint">· {{ _("suspendu le {0}", (c.suspended_at | dt)) }}</span></div>
+    <form method="post" action="/admin/comptes/{{ c.id }}/reactiver">{{ csrf_input(request) }}
+      <button class="btn btn-sm" type="submit">{{ _("Reactiver") }}</button>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>{{ _("L'instance en chiffres") }}</h2></div>
+  <table class="kv">
+    <tr><td>{{ _("Comptes") }}</td><td>{{ _("{0} dont {1} confirme(s)", instance.accounts, instance.verified) }}</td></tr>
+    <tr><td>{{ _("Pieces jointes") }}</td><td>{{ instance.storage_mb }} Mo{% if instance.storage_cap_mb %} / {{ instance.storage_cap_mb }} Mo{% endif %}</td></tr>
+    {% if instance.disk_free_mb is not none %}
+    <tr><td>{{ _("Disque libre") }}</td><td>{{ _("{0} Mo sur {1} Mo (envois bloques sous {2} Mo)", instance.disk_free_mb, instance.disk_total_mb, instance.min_free_mb) }}</td></tr>
+    {% endif %}
+  </table>
+  <p class="hint spaced">{{ _("Seulement des totaux : aucun detail sur un compte en particulier n'est affiche ici.") }}</p>
+  <form method="post" action="/admin/bilan" class="actions spaced">{{ csrf_input(request) }}
+    <button class="btn btn-sm" type="submit">{{ _("Recevoir le bilan du mois maintenant") }}</button>
+    <span class="hint">{{ _("Il arrive aussi tout seul le 1er de chaque mois : comptes actifs, nouveaux comptes, taches terminees... sans aucun nom.") }}</span>
+  </form>
+</div>
+{% endblock %}
