@@ -1007,6 +1007,20 @@ Trois points sur l'implementation :
 
 ---
 
+## Modeles de projet
+
+A la creation d'un projet, la liste **Categorie** propose des modeles :
+**Fete** (taches et budget : tarifs, groupes de participants, paiements,
+depenses) et **General** (taches seulement). Le modele decide si le projet
+a la page budget, et quels exemples ses champs affichent.
+
+Pour ajouter le tien -- voyage de groupe, mariage, demenagement -- voir
+**[Creer son propre modele de projet](docs/modeles-projet.md)** : une
+entree dans `app/modeles_projet.py`, ses traductions, et les tests pour
+verifier.
+
+---
+
 ## Conges et jours feries
 
 **Reglages > Personnalisation > Conges et jours feries.** Trois sortes :
@@ -1401,7 +1415,9 @@ app/inactivity.py   avertissement et purge des comptes dormants
 Lancer les tests apres un deploiement :
 
 ```bash
-cd /opt/taskflow && .venv/bin/python test_correctifs.py
+cd /opt/taskflow
+.venv/bin/pip install httpx2 openpyxl     # une fois : outils servant aux tests seulement
+.venv/bin/python test_correctifs.py
 ```
 
 ---

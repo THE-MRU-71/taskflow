@@ -1003,6 +1003,20 @@ Three implementation points:
 
 ---
 
+## Project templates
+
+When someone creates a project, the **Category** list offers templates:
+**Party** (tasks plus a budget: prices, groups of guests, payments,
+expenses) and **General** (tasks only). A template decides whether the
+project gets the budget page, and which examples its fields show.
+
+To add your own -- a group trip, a wedding, a house move -- see
+**[Creating your own project template](docs/project-templates.md)**: one
+entry in `app/modeles_projet.py`, its translations, and the tests to check
+it.
+
+---
+
 ## Days off
 
 **Settings > Personalisation > Days off.** Three kinds:
@@ -1391,7 +1405,9 @@ app/inactivity.py   warning and purge of dormant accounts
 Run the tests after a deployment:
 
 ```bash
-cd /opt/taskflow && .venv/bin/python test_correctifs.py
+cd /opt/taskflow
+.venv/bin/pip install httpx2 openpyxl     # once: tools used only by the tests
+.venv/bin/python test_correctifs.py
 ```
 
 ---
