@@ -50,6 +50,13 @@ function update_script() {
     $STD uv pip install --python /opt/taskflow/.venv/bin/python -r /opt/taskflow/requirements.txt
     msg_ok "Updated Python Environment"
 
+    # Installs made before this fix hid /root from the service, where uv
+    # keeps Python: the service could not start.
+    if grep -q '^ProtectHome=true$' /etc/systemd/system/taskflow.service; then
+      sed -i 's/^ProtectHome=true$/ProtectHome=read-only/' /etc/systemd/system/taskflow.service
+      systemctl daemon-reload
+    fi
+
     msg_info "Starting Taskflow"
     systemctl start taskflow
     msg_ok "Started Taskflow"

@@ -63,7 +63,9 @@ RestartSec=5
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
-ProtectHome=true
+# read-only, not true: uv installs Python 3.13 under /root/.local/share/uv,
+# and the venv interpreter must stay reachable.
+ProtectHome=read-only
 ReadWritePaths=/opt/taskflow/data /var/lib/taskflow-journal
 
 [Install]
