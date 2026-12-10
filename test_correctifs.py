@@ -116,16 +116,29 @@ with CSRFClient(app) as client:
 
     with SessionLocal() as db:
         user = db.query(User).one()
-        perso = db.query(Category).filter_by(name="Perso").one()
-        check("la categorie Perso recoit un champ Type", len(perso.fields) == 1)
+        noms = {c_.name for c_ in db.query(Category).filter_by(user_id=user.id)}
+        check("categories de depart : Travail, Personnelle, Administratif",
+              noms == {"Travail", "Personnelle", "Administratif"}, noms)
+        perso = db.query(Category).filter_by(name="Personnelle").one()
+        check("la categorie Personnelle recoit un champ Type", len(perso.fields) == 1)
         check("ce champ a le role variant", perso.fields[0].role == "variant")
         # Les options de depart doivent parler a n'importe qui : cette version
         # est distribuee, un nouvel arrivant ne doit pas commencer par effacer
         # les centres d'interet de quelqu'un d'autre.
         options = perso.fields[0].choices
         check("les options sont generiques",
-              set(options) == {"Administratif", "Maison", "Rendez-vous", "Loisir", "Autre"},
+              set(options) == {"Maison", "Rendez-vous", "Famille", "Loisirs", "Autre"},
               options)
+        for _nom, _attendu in (("Travail", ["Réunion", "Projet", "Suivi client", "Rédaction", "Autre"]),
+                               ("Administratif", ["Factures", "Impôts", "Banque", "Assurances", "Autre"])):
+            _c = db.query(Category).filter_by(user_id=user.id, name=_nom).one()
+            check(f"{_nom} : un champ Type a cinq options generiques",
+                  len(_c.fields) == 1 and _c.fields[0].role == "variant" and _c.fields[0].choices == _attendu,
+                  [f.choices for f in _c.fields])
+        from app.models import default_fields_for as _dff
+        check("un mot qui contient « work » ne declenche rien (Network, Homework)",
+              _dff("Network") == [] and _dff("Homework") == [])
+        check("« Projets perso » recoit le modele perso", bool(_dff("Projets perso")))
         trop_precis = ("Homelab", "Voiture", "Bricolage", "Hobby", "Blinds", "Meuble")
         check("aucune option heritee d'un usage particulier",
               not any(o in options for o in trop_precis), options)
@@ -3722,7 +3735,7 @@ try:
             u = db.query(User).filter_by(email="anglais@i18n.test").one()
             noms = {x.name for x in db.query(Category).filter_by(user_id=u.id)}
         check("inscription en anglais : langue du compte", u.lang == "en")
-        check("inscription en anglais : categories Work / Personal / Admin", noms == {"Work", "Personal", "Admin"}, noms)
+        check("inscription en anglais : categories Work / Personal / Administrative", noms == {"Work", "Personal", "Administrative"}, noms)
         c.post("/onboarding/dismiss")
         c.post("/tasks/new", data={"title": "Test task", "estimated_minutes": "60", "deadline": "2030-01-10T18:00"})
         c.post("/activities/new", data={"title": "Gym", "kind": "Sport", "day": "2030-01-08", "start": "18:00", "end": "19:00"})

@@ -80,11 +80,28 @@ ROLE_LABELS = {
 # apprend separement. Mieux vaut donc quelques familles distinctes qu'une
 # longue liste ou chaque ligne n'aurait qu'une ou deux taches a son actif.
 DEFAULT_FIELDS = {
+    # Cinq options generiques par categorie de depart, « Autre » compris :
+    # assez pour que l'estimation apprenne par famille, assez larges pour
+    # parler a n'importe qui (version distribuee).
+    "travail": [
+        {
+            "label": "Type",
+            "role": ROLE_VARIANT,
+            "options": "Réunion\nProjet\nSuivi client\nRédaction\nAutre",
+        },
+    ],
+    "work": [
+        {
+            "label": "Type",
+            "role": ROLE_VARIANT,
+            "options": "Meeting\nProject\nClient follow-up\nWriting\nOther",
+        },
+    ],
     "perso": [
         {
             "label": "Type",
             "role": ROLE_VARIANT,
-            "options": "Administratif\nMaison\nRendez-vous\nLoisir\nAutre",
+            "options": "Maison\nRendez-vous\nFamille\nLoisirs\nAutre",
         },
     ],
     # Meme modele pour un compte cree en anglais (categorie « Personal »).
@@ -92,7 +109,21 @@ DEFAULT_FIELDS = {
         {
             "label": "Type",
             "role": ROLE_VARIANT,
-            "options": "Paperwork\nHome\nAppointment\nHobby\nOther",
+            "options": "Home\nAppointment\nFamily\nLeisure\nOther",
+        },
+    ],
+    "administratif": [
+        {
+            "label": "Type",
+            "role": ROLE_VARIANT,
+            "options": "Factures\nImpôts\nBanque\nAssurances\nAutre",
+        },
+    ],
+    "administrative": [
+        {
+            "label": "Type",
+            "role": ROLE_VARIANT,
+            "options": "Bills\nTaxes\nBanking\nInsurance\nOther",
         },
     ],
 }
@@ -101,17 +132,22 @@ DEFAULT_FIELDS = {
 # de la personne, pas de l'interface : creees une fois dans la langue de
 # l'inscription, elles ne changent plus si la langue change ensuite.
 DEFAULT_CATEGORIES = {
-    "fr": ("Travail", "Perso", "Admin"),
-    "en": ("Work", "Personal", "Admin"),
+    "fr": ("Travail", "Personnelle", "Administratif"),
+    "en": ("Work", "Personal", "Administrative"),
 }
 
 
 def default_fields_for(category_name: str) -> list[dict]:
-    """Modele de champs applique a une categorie qui vient d'etre creee."""
-    low = (category_name or "").lower()
-    # La cle la plus longue d'abord : « personal » contient « perso ».
+    """Modele de champs applique a une categorie qui vient d'etre creee.
+
+    Un mot du nom doit COMMENCER par la cle : « Personnelle » et « Projets
+    perso » recoivent le modele « perso », mais « Network » ou « Homework »
+    ne recoivent pas celui de « work »."""
+    import re
+    mots = re.findall(r"[^\W_]+", (category_name or "").lower())
+    # La cle la plus longue d'abord : « personal » commence par « perso ».
     for key in sorted(DEFAULT_FIELDS, key=len, reverse=True):
-        if key in low:
+        if any(m.startswith(key) for m in mots):
             return DEFAULT_FIELDS[key]
     return []
 

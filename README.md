@@ -416,10 +416,19 @@ it in **Settings > Account** as soon as they log in.
 
 ### What a new account gets
 
-Three categories: **Work**, **Personal**, **Admin**. Personal comes with a
-"Type" field with deliberately broad options (Paperwork, Home, Appointment,
-Hobby, Other); the other two start empty. Everything can be changed from
-the account settings. The templates are in `app/models.py`, constant
+Three categories, each with a "Type" field and five deliberately broad
+options:
+
+| Category | Type options |
+|---|---|
+| **Work** | Meeting, Project, Client follow-up, Writing, Other |
+| **Personal** | Home, Appointment, Family, Leisure, Other |
+| **Administrative** | Bills, Taxes, Banking, Insurance, Other |
+
+A French account gets Travail, Personnelle and Administratif with the same
+options in French. The types are what the estimate learns from, so it's
+worth adapting them to your own work. Everything can be changed from
+the account settings. Existing accounts keep their categories. The templates are in `app/models.py`, constant
 `DEFAULT_FIELDS`.
 
 ---

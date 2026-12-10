@@ -414,10 +414,19 @@ changer depuis **Reglages > Compte** des sa connexion.
 
 ### Ce que recoit un nouveau compte
 
-Trois categories : **Travail**, **Perso**, **Admin**. Perso arrive avec un
-champ « Type » aux options volontairement larges (Administratif, Maison,
-Rendez-vous, Loisir, Autre) ; les deux autres arrivent vides. Tout est modifiable
-depuis les reglages du compte. Les modeles sont dans `app/models.py`,
+Trois categories, chacune avec un champ « Type » et cinq options
+volontairement larges :
+
+| Categorie | Options du type |
+|---|---|
+| **Travail** | Reunion, Projet, Suivi client, Redaction, Autre |
+| **Personnelle** | Maison, Rendez-vous, Famille, Loisirs, Autre |
+| **Administratif** | Factures, Impots, Banque, Assurances, Autre |
+
+Un compte cree en anglais recoit Work, Personal et Administrative, avec les
+memes options en anglais. Les types sont ce dont l'estimation apprend :
+autant les adapter a son propre travail. Tout est modifiable depuis les
+reglages du compte. Les comptes existants gardent leurs categories. Les modeles sont dans `app/models.py`,
 constante `DEFAULT_FIELDS`.
 
 ---

@@ -13,7 +13,26 @@ Jusqu'a la v2.1, les versions etaient numerotees par date (2026.09.30.2).
 Chaque version commence par « ### En bref » : une a trois lignes, reprises
 dans Reglages > Change log (compte administrateur). Le detail suit.
 
-## [3.9.0] - 2026-12-10
+## [3.10.0] - 2026-12-10
+
+### En bref
+- Categories d'un nouveau compte renommees : Travail, Personnelle,
+  Administratif (Work, Personal, Administrative en anglais).
+- Chacune arrive avec un champ « Type » et cinq options generiques.
+
+### Categories de depart
+- « Perso » devient « Personnelle », « Admin » devient « Administratif »
+  (« Administrative » en anglais).
+- Options du type : Travail = Reunion, Projet, Suivi client, Redaction,
+  Autre ; Personnelle = Maison, Rendez-vous, Famille, Loisirs, Autre ;
+  Administratif = Factures, Impots, Banque, Assurances, Autre. Avant, seule
+  Perso avait des options.
+- Une categorie creee a la main recoit le meme modele si un mot de son nom
+  commence par travail/work, perso/personal, administratif/administrative
+  (« Network » ou « Homework » ne recoivent donc pas celui de « work »).
+- Les comptes existants ne changent pas.
+
+ - 2026-12-10
 
 ### En bref
 - Publication sur GitHub : installation sur Proxmox en une commande
