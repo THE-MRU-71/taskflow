@@ -36,7 +36,7 @@ trap 'rm -rf "$TMP"' EXIT
 #   --exclude  laisse de cote le motif (dossiers d'execution et secrets)
 tar -C "$(dirname "$ICI")" \
     --exclude='.venv' --exclude='__pycache__' --exclude='*.pyc' \
-    --exclude='uploads' --exclude='data' --exclude='dist' \
+    --exclude='uploads' --exclude='data' --exclude='dist' --exclude='docs' \
     --exclude='*.db' --exclude='*.db-*' --exclude='.env' \
     -cf - "$(basename "$ICI")" | tar -C "$TMP" -xf -
 SRC="$TMP/$(basename "$ICI")"
